@@ -57,6 +57,47 @@ class TexExtract(unittest.TestCase):
         self.assertEqual(len(t.level0(bytes(100), 8, 8, 0x0C)), 32)
         self.assertEqual(len(t.level0(bytes(100), 8, 8, 0x0F)), 64)
 
+    def _run(self, types):
+        """Run main() on a made-up game folder holding one 4x4 picture per image type; return (exit code, out dir)."""
+        import tempfile
+        root, out = tempfile.mkdtemp(), tempfile.mkdtemp()
+        body = b''
+        for i, it in enumerate(types):
+            img = bytes([i + 1]) * 16
+            body += struct.pack('<IIIHHBBBBHH', 0x30 + len(img), 0, len(img), 0x30, 0, 0, 1, 0, it, 4, 4)
+            body += bytes(0x30 - 24) + img
+        data = b'TIM2' + bytes((4, 0)) + struct.pack('<H', len(types)) + bytes(8) + body
+        os.makedirs(os.path.join(root, 'common'))
+        with open(os.path.join(root, 'common', 'x.pak'), 'wb') as f:
+            f.write(data)
+        old_root, old_argv, old_out = t.ROOT, sys.argv, sys.stdout
+        t.ROOT, sys.argv, sys.stdout = root, ['tex_extract.py', out], open(os.devnull, 'w')
+        try:
+            return t.main(), out
+        finally:
+            sys.stdout.close()
+            t.ROOT, sys.argv, sys.stdout = old_root, old_argv, old_out
+
+    def test_index_rows_equal_files_written(self):
+        code, out = self._run([8, 12])
+        rows = open(os.path.join(out, 'index.csv')).read().split()[1:]
+        files = sorted(f for f in os.listdir(out) if f.endswith('.tga'))
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(r.split(',')[0] for r in rows), files)
+        self.assertEqual(len(files), 2)
+        self.assertFalse(os.path.exists(os.path.join(out, 'not_written.csv')))
+
+    def test_unknown_type_is_not_listed_as_written(self):
+        code, out = self._run([8, 3])
+        rows = open(os.path.join(out, 'index.csv')).read().split('\n')[1:]
+        files = sorted(f for f in os.listdir(out) if f.endswith('.tga'))
+        self.assertEqual(code, 2)
+        self.assertEqual(sorted(r.split(',')[0] for r in rows if r), files)
+        self.assertEqual(len(files), 1)
+        missed = open(os.path.join(out, 'not_written.csv')).read().split('\n')
+        self.assertEqual(missed[0], 'name,source,image_type,reason')
+        self.assertIn('_FF.tga,common/x.pak,3,', missed[1])
+
 
 if __name__ == '__main__':
     unittest.main()
