@@ -8,7 +8,9 @@ dumped in the hospital rooms). So each picture's file name is the same as a dump
 TIM2 picture header (0x30 bytes): u32 total, clut bytes, image bytes, u16 header bytes, u16 clut colours,
 u8 pic format, u8 mip levels, u8 clut type, u8 image type, u16 width, u16 height.
 Image type -> Xbox format: 5 -> 0x0B P8 (swizzled indices, palette = the clut bytes, BGRA),
-8 -> 0x0C DXT1, 12 -> 0x0F DXT5 (mip levels follow level 0). Other types are listed and skipped.
+8 -> 0x0C DXT1, 12 -> 0x0F DXT5 (mip levels follow level 0). Other types are not written: they are left out of
+index.csv, listed in OUT_DIR/not_written.csv with the reason, and the exit code is 2 (so a row in index.csv
+always means a picture this tool could write).
 Hash (toolkit nv2a_tex_hash, seed 0xCBF29CE484222325) over the image bytes; for P8 the palette's hash * 31 is
 XORed in (tex_hash_pal).
 
@@ -185,7 +187,7 @@ def main():
                    if f.endswith(('.pak', '.nut')) or re.search(r'\.\d{3}$', f))
     if not listing:
         os.makedirs(out, exist_ok=True)
-    seen, rows, written, unknown = set(), [], 0, 0
+    seen, rows, missed, written = set(), [], [], 0
     for path in files:
         rel = os.path.relpath(path, ROOT).replace('\\', '/')
         n_file = n_new = 0
@@ -194,10 +196,10 @@ def main():
             if name in seen:
                 continue
             seen.add(name)
-            rows.append('%s,%s,%d' % (name, rel, it))
             if fmt is None:
-                unknown += 1
+                missed.append('%s,%s,%d,image type %d is not decoded by this tool' % (name, rel, it, it))
                 continue
+            rows.append('%s,%s,%d' % (name, rel, it))
             if name[:16] in skip:
                 continue
             n_new += 1
@@ -212,8 +214,15 @@ def main():
     if not listing:
         with open(os.path.join(out, 'index.csv'), 'w') as f:
             f.write('name,source,image_type\n' + '\n'.join(rows) + '\n')
-    print('%d unique textures, %d written, %d of an unknown type skipped' % (len(seen), written, unknown))
-    return 0
+        nw = os.path.join(out, 'not_written.csv')
+        if missed:
+            with open(nw, 'w') as f:
+                f.write('name,source,image_type,reason\n' + '\n'.join(missed) + '\n')
+        elif os.path.exists(nw):
+            os.remove(nw)
+    print('%d unique textures, %d written, %d of an unknown type NOT written%s'
+          % (len(seen), written, len(missed), ' (see not_written.csv)' if missed and not listing else ''))
+    return 2 if missed else 0
 
 
 if __name__ == '__main__':
