@@ -3,7 +3,7 @@
 Read straight out of `bhb_mo_hero` with `tools/aas2_dis.py --moves` (no game run). Format guide: `aas2.md`.
 
 **Buttons (P4.6a, read from the input code).** Attack 1 (key bit 0x800) = **right trigger**, Attack 2 (key bit
-0x200) = **left trigger**, in the game's default button layout (layouts 0, 1, 2 and 4; layout 3 puts them on B and A).
+0x200) = **left trigger**, in the default button layout 0 (also layouts 1, 2 and 4; layout 3 puts them on B and A).
 Full button list: `aas2.md` section 5.
 
 **How to read the numbers.** Damage is written in the script as `N x power / 10`. Power is character variable 43:

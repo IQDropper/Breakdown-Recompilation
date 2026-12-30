@@ -170,10 +170,22 @@ button layout (16-byte rows at 0x241958, picked by bits 5-7 of a saved option wo
 | D-pad up / down / left / right | 0x10 / 0x40 / 0x80 / 0x20 (all) | BTN7 / BTN8 / BTN9 / BTN10 |
 | Start / Back | 0x8 / 0x1 (all) | BTN1 / BTN2 |
 
-Which layout is the default setting was not traced (it is a saved option). The attack buttons are on the triggers
-in 4 of the 5 layouts; layout 3 moves them to B (Attack 1) and A (Attack 2). Key bits above 0xFFFF (0x200000 ...
-0x40000000, used by the hero for moves) are not pad buttons; they come from the key manager (0x54420), most likely
-stick directions (open).
+The attack buttons are on the triggers in 4 of the 5 layouts; layout 3 moves them to B (Attack 1) and A (Attack 2).
+
+**Default layout: 0 (P4.6e).** The option word is `[[0x29F6D8]+0x58] + 0xC + port x 4` (bits 3-4 = stick row from
+0x241944, bits 5-7 = button layout, bit 10 = a flag); `Pad_CopyLayout` (0x22A10) copies both rows. The only setter is
+`Options_SetButtonLayout(port, layout)` (0x20A30, 0..7). `Options_ResetControls(port)` (0x111010) always calls it
+with layout **0** and is run from the new-profile and "default" paths (0x206E7, 0x216FB, 0x118F3C, 0x123262); the
+menus (0x11A0BB, 0x124BDF) pass the player's choice. So a fresh save uses layout 0: right trigger = Attack 1, left
+trigger = Attack 2.
+
+**Key bits above 0xFFFF are never set by a pad (P4.6e).** Each frame `Keys_Update` (0x53CA0) builds the key word at
+key object +8. A character with a pad (port at +2 >= 0) gets only `Key_RemapPadBits` (0x53BA0), which returns 16 bits
+(sticks go to +0x10..+0x1C as axis values, not key bits). A character without a pad (port < 0) copies the full
+32-bit word from the fake controller `[0x2A9F60]` (0x641F0), which `CharTask_Setup` / `_Activate` / `_Update`
+(0x3DCF0 / 0x3E470 / 0x3E710) point at the AI's own key block (0x64200) before the update. So 0x10000 and up are
+**AI-only buttons**: the moves that check them (11 Solus, 5 MCLONE / FCLONE, plus two branches of SudeTachiAttack1
+and SudeTachiBMove1Attack1) only fire for computer-controlled copies of the fighter script, never for the player.
 
 ### Attack windows and hits (P4.6c)
 
@@ -182,7 +194,7 @@ stick directions (open).
 
 | Argument | Stored | Meaning |
 |---|---|---|
-| type | +0x00 | hit type, copied to the victim's hit record (`Hit_Type`). Used: 0 (most punches and kicks), 9, 10, 11, 16 |
+| type | +0x00 | hit type ("ImpactType" in the script's own debug print), copied to the victim's hit record (`Hit_Type`). Used by the fighter script: 0 (most punches and kicks), 9, 10, 11, 16 - see "Hit types" below |
 | level | +0x02 | strength 0..3, copied to the hit record (`Hit_Level`); the victim picks a small or big reaction from it |
 | damage | +0x04 | copied to the hit record (`Hit_Damage`); written `N x power / 10` |
 | push | +0x08 | float, copied to the hit record (read by #167); the victim's script feeds it to `Move_Push` (#181) as knock-back |
@@ -195,6 +207,27 @@ level's characters (collision queries 0x19420 / 0x18E60), remembers who was alre
 0x6EB50) and writes the victim's hit record with `HitRecord_Set` (0x19910): +0 type, +2 level, +4 damage, +8 push,
 +0xC attacker, +0x20 contact point, +0x30 direction. When every window has passed its last frame, the list is
 cleared.
+
+### Hit types: what the victim does (P4.6h)
+
+All fighters (Derrick, Navi, the clones, Solus, the soldiers) run states of the one fighter script `bhb_mo_hero`, so
+its hit handlers (`SudeTachiIC` SUB 109 standing, `SudeSyagamiIC` SUB 117 crouching, `SudeHuseIC` SUB 120 lying)
+decide every reaction. Read from those handlers (`tools/aas2_dis.py`), not tested in play:
+
+| Type | Attacks that use it (fighter script) | Victim, normal hit | Victim, guarding | Killing blow |
+|---|---|---|---|---|
+| 0 | most punches and kicks | flinch (`TachiYarareShift0`) | normal guard | `TachiDeathShift0` |
+| 9 | low and sweeping hits: slides, back-step kicks, rocket hit, back kicks (SudeTachiBMove1Attack1/2, SlidingAttack1, Sliding, HandGun_BMoveAttack1/2, Rocket_Attack1, MCLONE_BMoveTachiAttack1, Navi_usiro_kick_t) | flinch, same as 0 | normal guard | `TachiDeathShift0` |
+| 10 | heavy and air hits: midair attack (KucyuuAttack1), jump and dash attacks (MCLONE_jump_Attack1, MCLONE_FMoveTachiAttack1), Solus parries (inasi), last hits of combos | **knocked away** (`TachiYarareShift_blow`) | **pushes the guard back like a level-4 hit** (push x 6 instead of x 2-3) | **falls down dead** (`TachiDeathShift0_Down`) |
+| 11 | knife attacks: Navi_knife_Attack1-3 / _t, FAKE_ and FCLONE_ moves | flinch, same as 0, with the fight hit sound | normal guard | `TachiDeathShift0` |
+| 16 | finishers: SudeTachiAttack1andAttack2, SlidingAttack2 (sliding uppercut), GuardAttack2, KucyuuAttack1, SudeTachiFMove1Attack1, long combo enders | **blast reaction** (`TachiYarareShift_EXPL`, the same as an explosion, type 13) | counts as a fight hit, but not in the first guard check (0, 9, 10, 11, 12) | `TachiDeathShift0` |
+
+Special cases: character type 6 (Burns) uses its own reaction (`TachiYarare_Burns`) for 9, 10, 12, 14, 15 and 16;
+character type 3 gets the plain flinch for 10 and 16 (no knock-away, no blast); character type 1 stops its motion
+and ignores type 16 completely; type 16 from an attacker with power 0 and attacker type 0 does nothing to
+character type 2. The other types seen in the handlers: 2 and 13 also give the fall-down death, 12 = energy hit
+(`TachiEnerYarareShift0`), 13 = explosion (`TachiYarareShift_EXPL`), 14 and 15 = laser (`TachiLaserYarareShift0`).
+The small scene scripts (shooters, talking people) treat 0, 9, 10, 12 and 16 alike and only split off 1, 2 and 14.
 
 **Damage formula with real numbers.** Dealt = `N x power / 10`, power = character variable 43 (10 normally; the
 hero's `SUB POWERUP` sets 6..30). Taken = `dealt x 10 / defence`, defence = variable 44 (10 for everyone in the
@@ -306,10 +339,13 @@ Also run on `bhb_mo_hero` (295k lines of listing), `bhb_ai_g_enemy_sx_02`, `bhb_
 
 ## 8. Open
 
-- Which button layout (0..4) is the default setting, and where the key bits above 0xFFFF come from (0x54420). (P4.6e)
+- ~~Which button layout is the default, and where the key bits above 0xFFFF come from.~~ Done (P4.6e): layout 0;
+  the high bits are AI-only (fake controller at 0x2A9F60).
 - About 500 command names are only "maybe" (read from the code once). Confirm the most used ones in play, starting
   with the AI sense/hit-record readers (#1591, #1642, #1646, AI_SensedValue*) and the weapon-box slot fields. (P4.6f rest)
 - ~~The difficulty byte 0x29C5EE: which value is Easy / Normal / Hard.~~ Done (P4.6g): 0-3 = EASY, NORMAL, HARD,
   EXPERT; 4-7 = the same names, harder factors (a normal PC new game uses 4-7: NORMAL = 5). Still open: what
   selects the 0-3 set.
-- Attack hit types 9, 10, 11, 16 and what the victim's script does with each. (P4.6h)
+- ~~Attack hit types 9, 10, 11, 16 and what the victim's script does with each.~~ Done (P4.6h), read from the
+  script: 9 = low hit (plain flinch), 10 = knock-away (and fall-down death), 11 = knife (plain flinch), 16 = blast
+  reaction. Still to see in play.
