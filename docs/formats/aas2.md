@@ -231,6 +231,27 @@ type 1: 1, 1, 1, 0.5, 1, 1, 0.5, 0.5; most enemies: 0.667, 1, 1, 1.3, 0.75, 1, 1
 a save loaded, scales by 0.9 / 0.8 / 0.7 by that same byte. So Derrick at the start (life level 0, factor 1.0) has
 **170**, as seen in the game; life upgrades raise it to 250, 400 and 600.
 
+**What the difficulty values mean (P4.6g, read from the code 2026-12-30).**
+
+| Byte (0x29C5EE) | Name shown | Derrick's life x | Most enemies' life x |
+|---|---|---|---|
+| 0 / **4** | EASY | 1.6 / 1.2 | 0.667 / 0.75 |
+| 1 / **5** | NORMAL | 1.2 / 1.0 | 1 / 1 |
+| 2 / **6** | HARD | 1.0 / 0.667 | 1 / 1.3 |
+| 3 / **7** | EXPERT | 0.667 / 0.5 | 1.3 / 1.5 |
+
+- **Names:** the save-slot line (0x28E20 area) prints `names[byte & 3]` from the table at 0x243658: EASY, NORMAL,
+  HARD, EXPERT. So 4-7 show the same four names as 0-3.
+- **Who writes it:** only `Game_SetDifficulty` (0x203E0; accepts 0..7, logs the value, returns 1). It is called when a
+  new game starts (0x115683 / 0x115695, a 5-way menu switch): the value is the menu choice, plus 4 when 0x1FE80
+  returns non-zero. 0x1FE80 reads 4 bits of a profile/system setting (`[[0x29F6D8]+0x58]+8 & 0xF`). So 4-7 are a
+  harder set of the same four choices, picked by that setting [guess: a cleared-game or option flag; not traced].
+- The save keeps it in its slot header: header +0x00 = play time in seconds (0x374 = 884 = 000'14''44 on screen),
+  header +0x0A = difficulty. In `data.sav` the header starts at file offset 0x14, so the byte is at 0x1E.
+- **Seen in a real save:** a PC new game that shows NORMAL has byte **5**, not 1. So the 4-7 set is the one a normal
+  game uses (0x1FE80 returned non-zero), and Derrick's NORMAL factor is 1.0, which matches the 170 life above.
+  The 0-3 set (kinder) is used only when 0x1FE80 returns 0 [what turns it off is not traced].
+
 ### Naming every command (P4.6f)
 
 All 1,009 commands that scripts call now have a name (before: 434). Each was named from its handler's code (what it
@@ -288,5 +309,7 @@ Also run on `bhb_mo_hero` (295k lines of listing), `bhb_ai_g_enemy_sx_02`, `bhb_
 - Which button layout (0..4) is the default setting, and where the key bits above 0xFFFF come from (0x54420). (P4.6e)
 - About 500 command names are only "maybe" (read from the code once). Confirm the most used ones in play, starting
   with the AI sense/hit-record readers (#1591, #1642, #1646, AI_SensedValue*) and the weapon-box slot fields. (P4.6f rest)
-- The difficulty byte 0x29C5EE: confirm which value is Easy / Normal / Hard (who writes it). (P4.6g)
+- ~~The difficulty byte 0x29C5EE: which value is Easy / Normal / Hard.~~ Done (P4.6g): 0-3 = EASY, NORMAL, HARD,
+  EXPERT; 4-7 = the same names, harder factors (a normal PC new game uses 4-7: NORMAL = 5). Still open: what
+  selects the 0-3 set.
 - Attack hit types 9, 10, 11, 16 and what the victim's script does with each. (P4.6h)
