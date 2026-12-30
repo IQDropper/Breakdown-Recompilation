@@ -8,6 +8,9 @@ landed at the wrong place: slices of the corridor piled up from the edges, "NOW 
 running 2026-12-29 with RECOMP_HORPLUS=16:9 only; 60 FPS not needed; clean with the wide view off). Now the game's
 vertex program runs on the CPU for the draw's corners (at most 8, the interpreter in nv2a_vsh_cpu.c), and only a quad at least 90% of the frame wide counts as full-screen;
 narrower ones stay squeezed and cut at the 4:3 box like other 2D. RECOMP_HP_LOG=1 logs each new width seen.
+The loading screen also redraws the previous frame as a whole-width quad WITH depth test on (Foster 2026-12-30: letters
+drifting inward as trails); it was squeezed every frame because the rule only looked at depth-test-off quads. Now
+whole width is enough, depth test on or off; narrow depth-tested quads (shadow decals) stay squeezed.
 Needs patch_d3d11_horplus.py."""
 import io
 import os
@@ -84,7 +87,7 @@ s = s[:j] + HELPER.replace("\n", nl) + s[j:]
 
 sub("            if (s_hp_sq && !v->depth_enable && d->idx_count <= 8\n"
     "                    && (s_stage_rt[0] || s_stage_rt[1] || s_stage_rt[2] || s_stage_rt[3])) {\n",
-    "            if (s_hp_sq && !v->depth_enable && d->idx_count <= 8\n"
+    "            if (s_hp_sq && d->idx_count <= 8   /* " + MARK + " depth test on or off */\n"
     "                    && (s_stage_rt[0] || s_stage_rt[1] || s_stage_rt[2] || s_stage_rt[3])\n"
     "                    && hp_covers_frame(d, rt->w)) {   /* " + MARK + " */\n",
     "unsqueeze")
