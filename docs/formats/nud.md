@@ -71,8 +71,23 @@ for slot 6 or 7 directly. Patterns in the data:
 | `AAAAABBB` | 25 | researcher corpse |
 | other mixes with 3–4 shapes | 26 | MP5, helicopter |
 
-Slot 7 is a special shape: 295 of the 298 texture references that cannot be found belong to slot 7 shapes, so the game
-draws them without those textures (likely a shadow or reflection pass; not traced).
+**What each slot is for** (P4.5c, from the code, 2026-12-30):
+
+- **Slots 0, 1, 2: distance.** `Model_PickLodByDistance` 0x1FA90 takes the squared distance from the model to the
+  camera (camera position at 0x29BC60): under **6,400** (80 units, about 8 m) = slot 0, under **40,000** (200 units,
+  about 20 m) = slot 1, farther = slot 2 (limits are the floats at 0x20D99C and 0x20D998).
+- **Slot 6: the water manager's shape.** `WaterObj_Register` 0x33510 (task `WATER_OBJ_MANAGER`, created by
+  0x33720 with room for up to 16 objects; the call at 0x228D4 asks for 6) asks for slot 6 and keeps the handle in its list (entries of 0x18 bytes
+  from +0x40). Its draw (0x334C0) runs with every light off and its own near/far planes (0.1 / 50,000). Callers:
+  an object setup (0x34680) and a vehicle setup (0xC80C0). 98 models have a slot 6 that differs from slot 0; 26 of
+  them differ from slot 7 too (weapons, `obj_water_medical_toilet_hon_under_HO`, `obj_water_medicalroom02_L_...`).
+  What the water pass draws with it (reflection or ripple mask) is not traced.
+- **Slot 7: a debug view of the object's hit shape.** The four callers that ask for slot 7 (0x101990, 0x101A50,
+  0x10A240, 0x10AAB0, all through the draw at 0x1069C0) only do it when `Debug_ObjectLowHitDisp` 0x259D0 is true:
+  bit 7 of the Debug Mode Select switch word ([0x2A8DDC] + 0x48), whose menu line is **"Object Low Hit Disp"**.
+  1,132 models have their own slot 7 shape; it has a median of 46 % of the vertices of slot 0. That is why 295 of
+  the 298 texture references that cannot be found belong to slot 7: these debug shapes were never drawn in the
+  shipped game, so their textures were left off the disc. (Bit 8 of the same word is "Rooms Low Hit Disp".)
 
 ## NUDX header (0x20 bytes)
 
@@ -241,7 +256,8 @@ Character = several models: Derrick 8 (body) + 5 (hair) + 6 / 7 (arms and hands)
 ## Still open
 
 - Collision (`HD51`): decoded, see `collision.md`; open there: query flags, material meanings, tree split rule.
-- Exact use of LOD slot 7 (and 6); the two distance limits of `Model_PickLodByDistance`.
+- ~~Exact use of LOD slot 7 (and 6); the two distance limits~~: done, see "What each slot is for". Still open: what
+  the water pass draws with slot 6; seeing slot 7 in play with the "Object Low Hit Disp" switch (F7 menu).
 - Hair, face and finger rigs: exported fixed to the head / hand, not as their own bones.
 - Where objects and scenery pieces are placed (the `.evd` event files); scenery vertices are already in area
   space, objects export at their own origin.
@@ -266,3 +282,6 @@ Character = several models: Derrick 8 (body) + 5 (hair) + 6 / 7 (arms and hands)
 | `0x19A920` → `0x199B30` → `0x19BB30` | run the part's chunks (push buffer) |
 | `0x1FA90`, `0x1FB10`, `0x1FBA0` | pick LOD by distance, draw a model by id |
 | `0x1DE40` | debug screen: model name and its 8 LOD slots |
+| `0x1069C0` | draw an object at a given LOD with its lights (`Light_SetupForObject`); slot 7 callers 0x101990, 0x101A50, 0x10A240, 0x10AAB0 |
+| `0x259D0` | debug switch bit 7 "Object Low Hit Disp" (slot 7 on) |
+| `0x33720` / `0x33510` / `0x334C0` | `WATER_OBJ_MANAGER`: create, register an object's slot 6, draw |
