@@ -162,7 +162,63 @@ menu shows EMPTY. Copy the input slot's folder, replace `data.sav`, set the Name
 ## 6. Open
 
 - Replay the other chapter scripts (s03 `EV_Pack_check`, s04, s07, s08, s09) so their areas get scene-exact flags.
-- labo1 / labo2 have no chapter script: find what drives their story (area scripts or events).
+- ~~labo1 / labo2 have no chapter script: find what drives their story~~ (done, P4.7c: section 7).
+- Use section 7 in `story_flags.py` / `save_checkpoint.py`: give lab checkpoints the scene script and number 56
+  of the scene before them, not always the area's first scene script.
 - Decode the 0x84-byte records (0x4944) and the saved-object blocks; check whether weapons / powers need setting
   for far jumps.
 - Confirm in game (test plan in the PR and in the kit's P4.7 notes).
+
+## 7. What drives the story in labo1 / labo2 (P4.7c)
+
+Found from the area event files and the scripts, not in play. The lab areas have no chapter control script.
+Instead, **the level's events hand Derrick each scene's script**, and the scene scripts do the rest.
+
+**1. Events switch Derrick's script.** An `EV_TYPE_OBSERVE_AND` event watches Derrick's trigger box and his current
+script. When both match, it writes his new script with `MOVE_TGT HERO`, `MOVE_SUBJECT AI_SCRIPT` and `MOVE_VALUE`
+(the script id), and sets `AI_SCRIPT_ARG` to 0. The check `LOOK_FLAG 32` means "not equal", so the event fires once.
+In labo1.evd:
+
+| Event | When | Derrick gets |
+|---|---|---|
+| EVENT_OBSERVE_AND_055 | in `areahit_s05a01_o`, script is not a02 | `bhb_ai_s05a02_010_HE` |
+| _056 | in `areahit_s05a02_o` | `..._s05a03_010_HE` |
+| _057 | in `areahit_s05a03_o` | `..._s05b01_010_HE` |
+| _058 | in `areahit_s05b01_o` | `..._s05b02_010_HE` |
+| _059 | in `areahit_s05b02_o` | `..._s05b03_010_HE` |
+| _060 | in `areahit_s05b03_o` | `..._s05c01_010_HE` |
+| _007 | first trigger box, with the red ceiling alarm light (`obj_keihoutou_aka_tenjo`) off | `..._s05a01_010_HE` |
+| _199 | in `areahit_b01_TGS_start` | `..._s05b01_010_HE` [guess: a start point left over from the Tokyo Game Show demo] |
+| labo1_J _001 | the labo2 load is done and Derrick is in the last trigger box | `bhb_ai_dummy` (while the area changes) |
+
+In labo2.evd: `areahit_s05c01_o` gives c02, `areahit_s05c02_o` gives c03, `areahit_s05c05_o` gives c06,
+`areahit_s05c07_o` gives d01, and `areahit_s05d01_o` gives d02. When `obj_knobdoor_ug_HA_L_LE_999_011` is open
+(mode 4), Derrick gets e01.
+
+**2. Inside a scene, scripts hand him on.** Some steps have no trigger box; another script switches Derrick there:
+- `AI_SetScriptOf(Hero_GetId(), ...)` #747: chapter 4's `bhb_ai_s04_HE` (plant) gives `s05a01`. The enemy/boss
+  scripts `_WU` give c03 to c04, c06_021 to c06_022, c06_022 to c07_010, c07_010 to c07_020, and c07_021 to c07_030.
+- `AI_SetScript` #678 from Derrick's own script: c04 to c05, and c07_020 to c07_021.
+
+Every scene script also gives Alex his scene script (`AI_SetScriptOf(Hero2_GetId(), ..._NV)`) or the shared
+follow scripts (`bhb_ai_s05a01_GLalex_sx`, `bhb_ai_s05_GLalex_xt`).
+
+**3. Story numbers, not flags, keep the place.** The lab scene scripts set almost no story flags (only 907, 903,
+827, 830 and the debug flag 2006). Instead:
+- **Number 56 = the lab scene.** Each Derrick scene script sets it when it starts: a01 = 11, a02 = 12, a03 = 13,
+  b01..b03 = 21..23, c01..c07 = 31..37, d01 = 41, d02 = 42, e01 = 51. Alex's follow script reads it to choose his
+  walking routes (`PATH_CT_LABO1_00` below a value, `PATH_CT_LABO2_00` / `_01` above).
+- **Number 50 = messages between Derrick and Alex.** Derrick's scene scripts write negative codes (-1101 ... -4201:
+  scene and step). Alex's scene scripts read them and answer with small values (0, 10, 12, 13, 14).
+
+**Other areas** use the same events alongside their chapter scripts:
+- hon_hon has 8 (mostly back to `bhb_ai_s03_HE`), and the opening has 1 (gives `s01a01_010_HE`).
+- The ending has 1 (`s10a01_010_endg_HE`), and plant has none.
+- Counts per area: axis 5, bettou 4, future 4, future2 4, gesui 2, hill 3, hill2 2, hon_under 5, kyodo1 3, park 5,
+  park2 2, park3 3, shaft 1, silo 4, silo2 3, tunnel2 2.
+
+**What it means for checkpoint jumps.** Every lab checkpoint in `tools/checkpoint_progress.json` gives Derrick the
+area's first scene script (a01 for labo1, c02 for labo2) and leaves number 56 at 0. A jump to a later lab
+checkpoint would then replay the first scene's setup where Derrick stands. The fix is to give the script and
+number 56 of the last scene whose trigger box comes before the checkpoint (not done yet; see section 6).
+
