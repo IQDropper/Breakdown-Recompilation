@@ -8,7 +8,8 @@ NOT story order inside an area (cp02a_05 comes before cp02a_02); the chapter col
 A save (UDATA/4e4d0009/<slot>/data.sav, 0x1FC50 bytes) is laid out in docs/formats/save_story.md. This tool sets:
   0x08 table index (must match the name or the slot shows DAMAGED GAME), 0x90 area, 0xB8 section, 0xE0 story-scene
   pack, 0x120 checkpoint name, 0x140 area check value (romdata/area/vsn[area id]);
-  0x59C4 the 1000 story numbers (all 0, as in every real save seen so far) and 0x6964 the 2048 story flags, from
+  0x59C4 the 1000 story numbers (all 0, as in every real save seen so far, except
+  the lab scene number 56) and 0x6964 the 2048 story flags, from
   tools/checkpoint_progress.json (made by tools/story_flags.py from the game's scripts);
   0x0C / 0x0E event-state list counts = 0 and the saved-object counts 0x6A98 / 0x6AA8 / 0x6AB8 = 0, so the level
   starts from its own defaults instead of another area's event states;
@@ -180,6 +181,8 @@ def set_checkpoint(buf, name, block='', keep_flags=False, keep_events=False, kee
         buf[FLAGS_AT:FLAGS_AT + FLAG_BYTES] = bytes(FLAG_BYTES)
         for i in p['flags'] + ([SAVE_FLAG] if keep else []):
             buf[FLAGS_AT + (i >> 3)] |= 1 << (i & 7)
+        for k, v in p.get('vars', {}).items():                   # e.g. 56 = lab scene (save_story.md 7)
+            struct.pack_into('<i', buf, VARS_AT + 4 * int(k), v)
     if not keep_events:
         struct.pack_into('<hh', buf, EVENTS_N_AT, 0, 0)
         for at in OBJ_COUNTS:

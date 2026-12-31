@@ -163,8 +163,8 @@ menu shows EMPTY. Copy the input slot's folder, replace `data.sav`, set the Name
 
 - Replay the other chapter scripts (s03 `EV_Pack_check`, s04, s07, s08, s09) so their areas get scene-exact flags.
 - ~~labo1 / labo2 have no chapter script: find what drives their story~~ (done, P4.7c: section 7).
-- Use section 7 in `story_flags.py` / `save_checkpoint.py`: give lab checkpoints the scene script and number 56
-  of the scene before them, not always the area's first scene script.
+- ~~Give lab checkpoints the scene script and number 56 of their own scene~~ (done, P4.7e: end of section 7).
+  Check `save_cp05b_09`, `_10` and `_14` in game: their scenes are guesses.
 - Decode the 0x84-byte records (0x4944) and the saved-object blocks; check whether weapons / powers need setting
   for far jumps.
 - Confirm in game (test plan in the PR and in the kit's P4.7 notes).
@@ -217,8 +217,29 @@ follow scripts (`bhb_ai_s05a01_GLalex_sx`, `bhb_ai_s05_GLalex_xt`).
 - Counts per area: axis 5, bettou 4, future 4, future2 4, gesui 2, hill 3, hill2 2, hon_under 5, kyodo1 3, park 5,
   park2 2, park3 3, shaft 1, silo 4, silo2 3, tunnel2 2.
 
-**What it means for checkpoint jumps.** Every lab checkpoint in `tools/checkpoint_progress.json` gives Derrick the
-area's first scene script (a01 for labo1, c02 for labo2) and leaves number 56 at 0. A jump to a later lab
-checkpoint would then replay the first scene's setup where Derrick stands. The fix is to give the script and
-number 56 of the last scene whose trigger box comes before the checkpoint (not done yet; see section 6).
+**What it means for checkpoint jumps (P4.7e).** Before this, every lab checkpoint gave Derrick the area's first
+scene script (a01 / c02) with number 56 at 0, so a later lab checkpoint would replay the first scene's setup where
+Derrick stands. Now `story_flags.py` (`LAB_SCENES`) gives each lab checkpoint its own scene's script, and
+`checkpoint_progress.json` carries `"vars": {"56": N}` with the value that script sets first thing;
+`save_checkpoint.py` writes it into the story numbers. The scene for each save box was picked from where it sits
+against the hand-off boxes, the scene block packs (`block_<section>_s05XNN_*`) and the chapter column:
+
+| Scene (56) | Checkpoints |
+| --- | --- |
+| a01 (11) | labo1, cp05a_02 |
+| a02 (12) | cp05a_03, _04, _05 |
+| a03 (13) | cp05a_06 .. _09 |
+| b01 (21) | cp05a_10 .. _14 |
+| b02 (22) | cp05a_15, _16 |
+| c01 (31) | cp05a_17, _18 |
+| c02 (32) | labo2, cp05b_02 .. _04 |
+| c03 (33) | cp05b_05 (on the c03 start box), _06 |
+| c04 (34) | cp05b_07 (inside the c04 enemy check box) |
+| c06 (36) | cp05b_08 (on the c05 end box), _09 (guess) |
+| c07 (37) | cp05b_10 (guess: c07 is started by a boss script, not a box) |
+| d01 (41) | cp05b_11 |
+| d02 (42) | cp05b_12, _13, _14 (guess: e01 starts when knob door 011 opens, so d02 is the safe pick) |
+
+`save_cpai05b_01` has no box and is left as it was. The jump clears the event states, so doors and bosses start
+at their level defaults: a jump past a boss may still meet that boss. Not checked in game.
 
