@@ -41,6 +41,24 @@ AREAS = ['opening', 'hon_under', 'bettou', 'hon_hon', 'plant', 'labo1', 'labo2',
          'tunnel2', 'park', 'hill', 'silo', 'future', 'future2', 'park2', 'hill2', 'silo2', 'axis', 'park3', 'ending']
 
 
+# labo1 / labo2 have no chapter script: each scene's own script (bhb_ai_s05XNN_010_HE) is handed to Derrick by an
+# OBSERVE_AND event when he walks into the previous scene's areahit_s05XNN_o box (docs/formats/save_story.md 7).
+# Which scene each lab save box belongs to, from where it sits against those hand-off boxes, the scene block packs
+# (block_<section>_s05XNN_*) and the checkpoint table's chapter column. '?' marks a best guess.
+LAB_SCENES = {
+    'save_cp05a_02': 'a01', 'save_cp05a_03': 'a02', 'save_cp05a_04': 'a02', 'save_cp05a_05': 'a02',
+    'save_cp05a_06': 'a03', 'save_cp05a_07': 'a03', 'save_cp05a_08': 'a03', 'save_cp05a_09': 'a03',
+    'save_cp05a_10': 'b01', 'save_cp05a_11': 'b01', 'save_cp05a_12': 'b01', 'save_cp05a_13': 'b01',
+    'save_cp05a_14': 'b01', 'save_cp05a_15': 'b02', 'save_cp05a_16': 'b02', 'save_cp05a_17': 'c01',
+    'save_cp05a_18': 'c01',
+    'save_cp05b_02': 'c02', 'save_cp05b_03': 'c02', 'save_cp05b_04': 'c02', 'save_cp05b_05': 'c03',
+    'save_cp05b_06': 'c03', 'save_cp05b_07': 'c04', 'save_cp05b_08': 'c06', 'save_cp05b_09': 'c06?',
+    'save_cp05b_10': 'c07?', 'save_cp05b_11': 'd01', 'save_cp05b_12': 'd02', 'save_cp05b_13': 'd02',
+    'save_cp05b_14': 'd02?',
+}
+LAB_SCENE_VAR = 56         # story number each lab scene script sets first thing (11 .. 51); Alex's script reads it
+
+
 def game_files():
     if os.environ.get('BREAKDOWN_GAME_FILES'):
         return os.environ['BREAKDOWN_GAME_FILES']
@@ -497,6 +515,14 @@ def checkpoint_progress():
         else:
             e.update(method='area', flags=sorted(start[area]))
         hero = pending['chapter'] if pending is not None else hero_script(area, ids, packs)
+        lab = LAB_SCENES.get(name) or ({'labo1': 'a01', 'labo2': 'c02'}.get(name) if name == area else None)
+        if lab:
+            hero = 'bhb_ai_s05%s_010_HE' % lab.rstrip('?')
+            sets = [a for a in by_id[ids[hero]].const_calls(759) if a and a[0] == LAB_SCENE_VAR]
+            if sets and isinstance(sets[0][1], int):
+                e['vars'] = {str(LAB_SCENE_VAR): sets[0][1]}
+            if lab.endswith('?'):
+                e['guess'] = 'lab scene'
         e.update(hero_ai=ids.get(hero, 0), hero_ai_name=hero)
         out[name] = e
     out = dict(sorted(out.items(), key=lambda kv: kv[1]['index']))
