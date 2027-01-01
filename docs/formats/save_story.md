@@ -161,7 +161,8 @@ menu shows EMPTY. Copy the input slot's folder, replace `data.sav`, set the Name
 
 ## 6. Open
 
-- Replay the other chapter scripts (s03 `EV_Pack_check`, s04, s07, s08, s09) so their areas get scene-exact flags.
+- ~~Chapter 8 (future, future2) scene per checkpoint~~ (done, P4.7b part 1: section 8). Still open: s03 (hon_hon),
+  s04 (plant), s07 (park, hill, silo), s09 (park2, silo2, hill2, park3, axis); how each works is in section 8.
 - ~~labo1 / labo2 have no chapter script: find what drives their story~~ (done, P4.7c: section 7).
 - ~~Give lab checkpoints the scene script and number 56 of their own scene~~ (done, P4.7e: end of section 7).
   Check `save_cp05b_09`, `_10` and `_14` in game: their scenes are guesses.
@@ -242,4 +243,36 @@ against the hand-off boxes, the scene block packs (`block_<section>_s05XNN_*`) a
 
 `save_cpai05b_01` has no box and is left as it was. The jump clears the event states, so doors and bosses start
 at their level defaults: a jump past a boss may still meet that boss. Not checked in game.
+
+## 8. The other chapter scripts: s03, s04, s07, s08, s09 (P4.7b)
+
+Only s02 and s06 have the `FlagCheck` state that `story_flags.py` replays. The other five work differently:
+
+| Script | Areas | How it picks the scene |
+| --- | --- | --- |
+| s03 | bettou, hon_hon | `Loop` polls object and event states every frame (the gas mask, control panel, switchboard, trigger boxes LE_0_010 / 042 / 068 / 092, event `s03_kemumot`) and flags 431-541; `EV_Pack_check` picks a scene pack from its own local numbers 4-9. Eight hon_hon events hand Derrick back to s03 when he walks into their boxes. Needs a real replay of those object states: not done. |
+| s04 | plant | No scene switch at all: `Normal` waits on object `ds_bg4010`, event `areahit_herinige` and flag 603, then hands over by script. The area has no hand-off events. |
+| s07 | park, hill, silo, tunnel2 | Loads `block_AB_s07a02_010_p`, gives Alex his script and then Derrick script 2518; after that the level's events hand Derrick each scene (park 5, hill 3, silo 4 events). Same pattern as the lab. |
+| s08 | future, future2 | Flags, see below. |
+| s09 | park2, silo2, hill2, park3, axis | Does nothing but set the life group; every scene comes from the level's events (2-5 per area). Same pattern as the lab. |
+
+**Chapter 8 (done).** `Setting` goes to the first scene whose flag is off: 1401 a02, 1406 a03, 1408 a04, 1410 a05,
+1412 a06, 1415 a07, 1425 a08, 1426 a09 (all on: clear them and start a02). The scenes switch on only 1401 / 1406
+(a02, a03), 1408 (a04) and 1412 (a06); 1410, 1425 and 1426 are never set, so from a05 on the game resumes through
+the scene script kept in the save, not through s08. Before this fix every future2 checkpoint got s08 with 1401 /
+1406 / 1408 on, so s08 would pick a05, whose script is only in future's pack: Derrick would be left out.
+`CH8_SCENES` in `story_flags.py` now gives:
+
+| Checkpoints | Derrick's script | Pick flags on |
+| --- | --- | --- |
+| future, cpai08a_01, cp08a_02, _03 | s08 (starts a02) | - |
+| cp08a_04, _05 (guess) | s08a03_010 | 1401 1406 |
+| cp08a_06 | s08 (picks a04) | 1401 1406 |
+| cp08a_07, _08 (guess) | s08a05_010; box LE_0_004 then hands a06 | 1401 1406 1408 |
+| future2 | s08a06_010 (what Derrick carries in); box LE_0_000 hands a07 | + 1412 |
+| cp08b_02 .. _06 | s08a07_010; box LE_0_008 hands a08 | + 1412 |
+
+Where a checkpoint sat between two scenes the earlier scene was picked when the next one starts from a trigger
+box, so walking on still hands the later scene. A scan of all 192 checkpoints now finds none whose script is
+missing from its area's pack. Not checked in game.
 
