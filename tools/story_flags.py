@@ -57,6 +57,23 @@ LAB_SCENES = {
     'save_cp05b_14': 'd02?',
 }
 LAB_SCENE_VAR = 56         # story number each lab scene script sets first thing (11 .. 51); Alex's script reads it
+# future / future2 (chapter 8): bhb_ai_s08_HE picks its scene from the first of these flags that is OFF
+# (1401 a02, 1406 a03, 1408 a04, 1410 a05, 1412 a06, 1415 a07, 1425 a08, 1426 a09). Only 1401/1406 (a02, a03),
+# 1408 (a04) and 1412 (a06) are ever switched on, so from a05 on the save must hold the scene script itself.
+# {checkpoint: (Derrick's script, or '' to keep bhb_ai_s08_HE, the pick flags the earlier scenes switched on)}.
+CH8_SCENES = {
+    'save_cp08a_02': ('', []), 'save_cp08a_03': ('', []),
+    'save_cp08a_04': ('bhb_ai_s08a03_010_HE?', [1401, 1406]), 'save_cp08a_05': ('bhb_ai_s08a03_010_HE?', [1401, 1406]),
+    'save_cp08a_06': ('', [1401, 1406]),                              # s08_HE then picks a04 (1408 off)
+    'save_cp08a_07': ('bhb_ai_s08a05_010_HE?', [1401, 1406, 1408]),
+    'save_cp08a_08': ('bhb_ai_s08a05_010_HE?', [1401, 1406, 1408]),   # box LE_0_004 then hands a06
+    'future2': ('bhb_ai_s08a06_010_HE', [1401, 1406, 1408, 1412]),    # what Derrick carries in; box LE_0_000 -> a07
+    'save_cp08b_02': ('bhb_ai_s08a07_010_HE', [1401, 1406, 1408, 1412]),
+    'save_cp08b_03': ('bhb_ai_s08a07_010_HE', [1401, 1406, 1408, 1412]),
+    'save_cp08b_04': ('bhb_ai_s08a07_010_HE', [1401, 1406, 1408, 1412]),
+    'save_cp08b_05': ('bhb_ai_s08a07_010_HE', [1401, 1406, 1408, 1412]),  # box LE_0_008 then hands a08
+    'save_cp08b_06': ('bhb_ai_s08a07_010_HE', [1401, 1406, 1408, 1412]),
+}
 
 
 def game_files():
@@ -523,6 +540,13 @@ def checkpoint_progress():
                 e['vars'] = {str(LAB_SCENE_VAR): sets[0][1]}
             if lab.endswith('?'):
                 e['guess'] = 'lab scene'
+        if name in CH8_SCENES:
+            script, pick = CH8_SCENES[name]
+            if script:
+                hero = script.rstrip('?')
+            if script.endswith('?'):
+                e['guess'] = 'chapter 8 scene'
+            e['flags'] = sorted(set(e['flags']) | set(pick))
         e.update(hero_ai=ids.get(hero, 0), hero_ai_name=hero)
         out[name] = e
     out = dict(sorted(out.items(), key=lambda kv: kv[1]['index']))
