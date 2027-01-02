@@ -16,7 +16,7 @@ if not defined PY (
   where python >nul 2>&1 && set PY=python
 )
 if not defined PY (
-  echo [error] Python not on PATH; cannot run patch_data_spots.py
+  echo [error] Python not on PATH; cannot run the patch scripts
   exit /b 1
 )
 
@@ -27,6 +27,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [ok] Translator skips the data ranges in config\data_spots.json.
+echo --- patch_flag_spots.py ---
+%PY% patch_flag_spots.py
+if errorlevel 1 (
+  echo [error] patch_flag_spots.py failed
+  exit /b 1
+)
+
+echo [ok] Translator skips the data ranges in config\data_spots.json and knows the two flags that cross a call.
 echo      Regenerate and build: breakdown recomp, then breakdown build
 exit /b 0

@@ -61,9 +61,11 @@ HAND = [
     (0x2709BA, 0x2709BE, "the join of a name pointer (0x219DB4 'save_cp02a_03') and its length 12"),
 ]
 
-EXPECT = {"gone / spot": 25, "not proven / look-alike pointer": 2, "right / data": 516, "right / never entered": 28,
-          "right / switch table": 3, "wrong / entered with live flags": 3}
-EXPECT_HIDDEN = [0x1B01A7]
+EXPECT = {"not proven / look-alike pointer": 2, "right / data": 516, "right / never entered": 29, "right / switch table": 3}
+# Flags set inside a helper and read after its return. patch_flag_spots.py gives both branches their real condition and
+# leaves this note on the line; --check wants the note once for each.
+EXPECT_HIDDEN = [0x1B01A7, 0x1B0A42]
+FIXED_NOTE = "/* je: flags from the helper call */"
 
 
 # ---------------------------------------------------------------------------------------------- image
@@ -571,10 +573,10 @@ def main():
             if int(r["address"], 16) in show:
                 for x in r.get("copies_of_address", ()):
                     print("  ", x)
-    print(f"\nnot in the 552: {len(hidden)} reached places read flags across a call or a split")
+    print(f"\nnot in the list: {len(hidden)} reached places read flags across a call or a split")
     for r, (m, sets) in sorted(hidden.items()):
         print(f"  {r:#x} {m}: set by {sets}")
-    print(f"not in the 552: {len(loops)} loopne guesses, in {sorted({f for f, _ in loops})}, "
+    print(f"not in the list: {len(loops)} loopne guesses, in {sorted({f for f, _ in loops})}, "
           f"{'all in proven data' if all(code.in_data(va_of(f)) for f, _ in loops) else 'NOT all in data'}")
     if a.out:
         os.makedirs(a.out, exist_ok=True)
@@ -587,6 +589,11 @@ def main():
     got = {f"{c} / {r}": k for (c, r), k in sorted(rules.items())}
     if a.check and (got != EXPECT or sorted(hidden) != EXPECT_HIDDEN):
         fails.append(f"totals changed: {got}, hidden {[hex(x) for x in sorted(hidden)]}")
+    fixed = sum(open(g, encoding="utf-8").read().count(FIXED_NOTE)
+                for g in glob.glob(os.path.join(a.root, "src", "recomp", "gen", "recomp_*.c")))
+    print(f"of those, {fixed} have their real condition from patch_flag_spots.py")
+    if a.check and fixed != len(EXPECT_HIDDEN):
+        fails.append(f"{fixed} branches carry the patch_flag_spots.py condition, not {len(EXPECT_HIDDEN)}")
     for f in fails:
         print("FAIL:", f)
     sys.exit(bool(fails))
