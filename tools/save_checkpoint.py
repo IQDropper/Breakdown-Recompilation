@@ -19,7 +19,11 @@ A save (UDATA/4e4d0009/<slot>/data.sav, 0x1FC50 bytes) is laid out in docs/forma
   the 0x1400-byte MI_EVENT list at 0x7C30 is emptied with the event lists.
 A slot folder also needs its SaveMeta.xbx ("Name=GAME nn"), or the load menu shows the slot as EMPTY: copy the
 input slot's folder and replace data.sav, then set the Name line.
-Weapons and powers stay as they were in the input save. Signature (0x1FC30, 20 bytes) = HMAC-SHA1 over 0..0x1FC30
+  Derrick's power level (+0xE4), and full life and stamina for it when it changes; his guns and grenades are emptied
+  where the story leaves him none. Anywhere else guns are the player's own finds, so they stay as in the input save,
+  as do carried items;
+  Alex's record with her own script for the two saves her scripts make (save_cpai03_01 / _02).
+Signature (0x1FC30, 20 bytes) = HMAC-SHA1 over 0..0x1FC30
 with the recomp's console key (16 zero bytes, external/xboxrecomp kernel_bridge.c XboxSignatureKey).
 
 Usage:
@@ -28,7 +32,8 @@ Usage:
   python tools/save_checkpoint.py IN.sav OUT.sav save_cp02b_02   copy IN to OUT at that checkpoint (re-signed)
       --block PACK      story-scene pack instead of the derived one     --keep-flags  leave flags/numbers as in IN
       --keep-events     leave IN's event-state and saved-object lists   --keep-pos    leave Derrick where IN had him
-      --keep-ai         leave Derrick's AI script id as in IN
+      --keep-ai         leave Derrick's AI script id as in IN           --keep-alex   leave Alex's record as in IN
+      --keep-weapons    leave Derrick's power level, life, guns as in IN
   python tools/save_checkpoint.py --check FILE.sav               area/checkpoint, flags on, signature ok
 Never point OUT at your real save folder; test with RECOMP_SAVE_DIR=<copy>.
 """
@@ -70,6 +75,16 @@ OBJ_COUNTS = (0x6A98, 0x6AA8, 0x6AB8)  # saved objects put back by event id on l
 BLOB_AT, HERO_OFF_AT = 0x7C30, 0x6A70  # saved-object data; u32 at 0x6A70 = offset of Derrick's block in it
 MI_SIZE_AT = 0x6A6C                  # u32 size of the MI_EVENT list at the start of the saved-object data
 HERO_AI = 0x2E                       # u16 in Derrick's block: his AI script id (+0x2C = motion script, 11)
+# A character record (Derrick, Alex; CharRecord_Write 0x3A5C0, LifeSave_Write 0x49630, inventory 0x52690 / 0x52770)
+REC_SIZE = 0x454                     # u16 0x1122 at +0, u16 size at +2, u16 0x7532 at +0x450
+ALEX_OFF_AT, ALEX_SIZE_AT = 0x6A80, 0x6A84    # size 0 = no Alex in the save, her room stays reserved
+LIFE = 0xE0                          # u16 flags, u16 class (0 Derrick, 1 Alex), u16 power level, f32 life, max, stamina, max
+ITEMS, N_SLOTS = 0xF8, 10            # 10 x s16 carried item ids, -1 = empty
+GUNS, GUN_SIZE = 0x10C, 0x4C         # 10 slots: s16 weapon id (-1 = none), then 0x48 bytes of weapon data
+GUN_NOW = (0x4 + 2, 0x4 + 6, 0x4 + 0xA)       # u16 in the clip, in the chamber, in reserve (the maximum is 2 before each)
+GRENADE = 0x404                      # s16 grenade id, then the same 0x48 bytes at +0x408: u16 max +8, u16 count +0xA
+LEVEL_LIFE = [(170, 0), (250, 0), (250, 150), (250, 150), (400, 300), (400, 300), (400, 300), (600, 600), (600, 600)]
+ALEX_LIFE = 400                      # life and stamina per level: Life_InitMax 0x48B40
 PROGRESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'checkpoint_progress.json')
 
 
@@ -159,7 +174,75 @@ def flags_of(buf):
     return [i for i in range(FLAG_BYTES * 8) if buf[FLAGS_AT + (i >> 3)] >> (i & 7) & 1]
 
 
-def set_checkpoint(buf, name, block='', keep_flags=False, keep_events=False, keep_pos=False, keep_ai=False):
+def set_level(buf, hero, level):
+    """Derrick's power level. A new level brings its own life and stamina, full; the difficulty's life factor is
+    taken from the input save (its maximum against the base for its level). Same level: nothing changes."""
+    was = struct.unpack_from('<H', buf, hero + LIFE + 4)[0]
+    if was == level:
+        return
+    life_max = struct.unpack_from('<f', buf, hero + LIFE + 0xC)[0]
+    factor = life_max / LEVEL_LIFE[was][0] if was < len(LEVEL_LIFE) and life_max > 0 else 1.0
+    life, stamina = LEVEL_LIFE[level][0] * factor, LEVEL_LIFE[level][1]
+    struct.pack_into('<H', buf, hero + LIFE + 4, level)
+    struct.pack_into('<4f', buf, hero + LIFE + 8, life, life, stamina, stamina)
+
+
+def clear_weapons(buf, hero):
+    """What the game's own strip (0x51D10) does: no guns, no rounds, no grenades; fists (slot 0) and items stay."""
+    for n in range(1, N_SLOTS):
+        slot = hero + GUNS + n * GUN_SIZE
+        struct.pack_into('<h', buf, slot, -1)
+        for at in GUN_NOW:
+            struct.pack_into('<H', buf, slot + at, 0)
+    struct.pack_into('<h', buf, hero + GRENADE, -1)
+    struct.pack_into('<H', buf, hero + GRENADE + 4 + 0xA, 0)
+
+
+def set_alex(buf, script, pos):
+    """Alex on her script. Where the input save has no Alex, a plain record is made: everything Resume_RestoreObjects
+    0x2A3F0 reads, empty hands (bhb_mo_hero arms everyone but Derrick when it starts)."""
+    off, size = struct.unpack_from('<II', buf, ALEX_OFF_AT)
+    hero = struct.unpack_from('<I', buf, HERO_OFF_AT)[0]
+    at = BLOB_AT + off
+    if off < hero + REC_SIZE or at + REC_SIZE > SIG_AT:
+        raise SystemExit('Alex\'s block offset (0x6A80) looks wrong in this save')
+    if size != REC_SIZE:
+        rec = bytearray(REC_SIZE)
+        struct.pack_into('<HH', rec, 0, 0x1122, REC_SIZE)
+        struct.pack_into('<H', rec, 0x450, 0x7532)
+        struct.pack_into('<I', rec, 8, 2)                            # task flags: "not Derrick" (0x3AB60)
+        struct.pack_into('<HHH', rec, LIFE, 0, 1, 0)
+        struct.pack_into('<ff', rec, LIFE + 8, ALEX_LIFE, ALEX_LIFE)
+        struct.pack_into('<%dh' % N_SLOTS, rec, ITEMS, *[-1] * N_SLOTS)
+        for n in range(N_SLOTS):
+            struct.pack_into('<h', rec, GUNS + n * GUN_SIZE, -1)
+        struct.pack_into('<h', rec, GRENADE, -1)
+        buf[at:at + REC_SIZE] = rec
+        struct.pack_into('<I', buf, ALEX_SIZE_AT, REC_SIZE)
+    struct.pack_into('<3f', buf, at + 0xC, *pos)
+    struct.pack_into('<HH', buf, at + HERO_AI - 2, 11, script)       # motion script bhb_mo_hero, AI script
+    struct.pack_into('<II', buf, at + 0x30, 0, 0)                    # their start arguments
+
+
+def people(buf):
+    """What the two records say: {'level', 'life', 'stamina', 'guns', 'grenades', 'items', 'alex_ai'}."""
+    hero = BLOB_AT + struct.unpack_from('<I', buf, HERO_OFF_AT)[0]
+    off, size = struct.unpack_from('<II', buf, ALEX_OFF_AT)
+    life = struct.unpack_from('<4f', buf, hero + LIFE + 8)
+    guns = {}
+    for n in range(1, N_SLOTS):
+        slot = hero + GUNS + n * GUN_SIZE
+        gun = struct.unpack_from('<h', buf, slot)[0]
+        if gun != -1:
+            guns[gun] = [struct.unpack_from('<H', buf, slot + at)[0] for at in GUN_NOW]
+    return {'level': struct.unpack_from('<H', buf, hero + LIFE + 4)[0], 'life': life[:2], 'stamina': life[2:],
+            'guns': guns, 'grenades': struct.unpack_from('<H', buf, hero + GRENADE + 4 + 0xA)[0],
+            'items': [i for i in struct.unpack_from('<%dh' % N_SLOTS, buf, hero + ITEMS) if i != -1],
+            'alex_ai': struct.unpack_from('<H', buf, BLOB_AT + off + HERO_AI)[0] if size else None}
+
+
+def set_checkpoint(buf, name, block='', keep_flags=False, keep_events=False, keep_pos=False, keep_ai=False,
+                   keep_weapons=False, keep_alex=False):
     rows = checkpoints()
     idx = next((i for i, r in enumerate(rows) if r[0] == name), None)
     if idx is None:
@@ -198,6 +281,13 @@ def set_checkpoint(buf, name, block='', keep_flags=False, keep_events=False, kee
         struct.pack_into('<3f', buf, hero + 0x18, *p['position'])    # Alex (0x94EC), next to him
     if not keep_ai and p.get('hero_ai'):
         struct.pack_into('<H', buf, hero + HERO_AI, p['hero_ai'])
+    if not keep_weapons:
+        if 'level' in p:
+            set_level(buf, hero, p['level'])
+        if p.get('weapons') == 'none':
+            clear_weapons(buf, hero)
+    if not keep_alex and 'alex_ai' in p:
+        set_alex(buf, p['alex_ai'], p['alex_position'])
     assert len(buf) == SAVE_SIZE
     sign(buf)
     return p
@@ -214,9 +304,10 @@ def main():
         return 0
     if a[0] == '--progress':
         for n, e in progress().items():
-            print('%3d %-9s %-16s ch%-2d %-6s %-16s %-42s %-18s flags=%d' % (
+            print('%3d %-9s %-16s ch%-2d %-6s %-16s %-42s %-18s flags=%d level=%s%s%s' % (
                 e['index'], e['area'], n, e['chapter'], e['method'], e.get('scene', '-'), e.get('block', '-'),
-                e.get('section', '-'), len(e['flags'])))
+                e.get('section', '-'), len(e['flags']), e.get('level', 'as input'), '?' if e.get('level_guess') else '',
+                ' no guns' if 'weapons' in e else ''))
         return 0
     if a[0] == '--check':
         buf = bytearray(open(a[1], 'rb').read())
@@ -224,6 +315,8 @@ def main():
         print('scene pack=%s section=%s flags on=%s' % (
             bytes(buf[BLOCK_AT:BLOCK_AT + 0x40]).split(b'\0')[0].decode('latin-1'),
             bytes(buf[SECTION_AT:SECTION_AT + 0x28]).split(b'\0')[0].decode('latin-1'), flags_of(buf)))
+        print('power level=%(level)d life=%(life)s stamina=%(stamina)s guns=%(guns)s grenades=%(grenades)d '
+              'items=%(items)s Alex script=%(alex_ai)s' % people(buf))
         return 0
     src, dst, name = a[:3]
     buf = bytearray(open(src, 'rb').read())
@@ -232,12 +325,15 @@ def main():
     if os.path.abspath(dst) == os.path.abspath(src):
         raise SystemExit('refusing to overwrite the input save')
     p = set_checkpoint(buf, name, a[a.index('--block') + 1] if '--block' in a else '', '--keep-flags' in a,
-                       '--keep-events' in a, '--keep-pos' in a, '--keep-ai' in a)
+                       '--keep-events' in a, '--keep-pos' in a, '--keep-ai' in a, '--keep-weapons' in a,
+                       '--keep-alex' in a)
     open(dst, 'wb').write(buf)
     print('wrote %s: area=%s checkpoint=%s signature_ok=%s' % ((dst,) + check(buf)))
     print('  scene=%s pack=%s flags=%d (%s) hero AI=%s %s' % (
         p.get('scene', '-'), p.get('block', '-'), len(p.get('flags', [])), p.get('method', 'no progress entry'),
         p.get('hero_ai', '-'), p.get('hero_ai_name', '')))
+    print('  power level=%s%s guns=%s' % (p.get('level', 'as input'), ' (guess)' if p.get('level_guess') else '',
+                                         p.get('weapons', 'as input')))
     if 'position' not in p:
         print('  no trigger box for %s: Derrick stays where the input save had him' % name)
     return 0

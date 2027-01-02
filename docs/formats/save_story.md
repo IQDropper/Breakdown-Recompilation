@@ -57,7 +57,7 @@ The save is 0x1FC50 bytes (`UDATA/4e4d0009/<slot>/data.sav`). Full layout as far
 | 0x6A64..0x6ABC | sizes, offsets and counts of the saved-object data at 0x7C30 (0x6A70 = Derrick's block, 0x6A80 = Alex's, 0x6A98 / 0x6AA8 / 0x6AB8 = counts of saved characters / type-0x11B / type-0x102 objects) | `Save_BuildCheckpoint` |
 | 0x6AC0..0x6B5F | area-start copies: vsn, index, 0x6AD0 (0x30 bytes from 0x2BB90), counters 0x6B00, section 0x6B10, scene pack 0x6B38 | `Save_BuildAreaStart` 0x28030 |
 | 0x6B60 / 0x7B00 | **area-start copy of the store** (numbers / flags) | `Save_BuildAreaStart` |
-| 0x7C30.. | saved-object data: first the MI_EVENT list (size at 0x6A6C, 0x1400 = 64 x 0x50, `MiEvent_Collect` 0xC8F30, empty in every save seen), then Derrick's 0x454-byte block (offset at 0x6A70, 0x18A4 in real saves): +0x8 flags, +0xC position (0x94E0), +0x18 Alex's position (0x94EC), +0x28 turn, **+0x2C u16 motion script (11 = bhb_mo_hero), +0x2E u16 AI script he is running** (810 = bhb_ai_s02_HE at cp02a_05, 989 = the burger-room scene script at cp02a_02); then Alex (size 0 so far), then saved characters / objects | `Save_BuildCheckpoint` |
+| 0x7C30.. | saved-object data: first the MI_EVENT list (size at 0x6A6C, 0x1400 = 64 x 0x50, `MiEvent_Collect` 0xC8F30, empty in every save seen), then Derrick's 0x454-byte block (offset at 0x6A70, 0x18A4 in real saves): +0x8 flags, +0xC position (0x94E0), +0x18 Alex's position (0x94EC), +0x28 turn, **+0x2C u16 motion script (11 = bhb_mo_hero), +0x2E u16 AI script he is running** (810 = bhb_ai_s02_HE at cp02a_05, 989 = the burger-room scene script at cp02a_02); then Alex (offset 0x6A80, size 0x6A84: 0 = not there, her 0x454 bytes stay reserved), then saved characters / objects. Full record layout: section 9 | `Save_BuildCheckpoint` |
 | 0x1FC1C | 0xBD040119 marker + 4 values (0x12E40) | |
 | 0x1FC30 | HMAC-SHA1 signature over 0..0x1FC30 (recomp key = 16 zero bytes) | `Save_WriteSlot` 0x29290 |
 
@@ -146,7 +146,9 @@ Index 0x08, area 0x90, section 0xB8, pack 0xE0, name 0x120, vsn 0x140 (as before
 - Derrick and Alex at the checkpoint's trigger box;
 - Derrick's AI script id (+0x2E of his block) = the area's chapter control script (`hero_ai` in the table; for
   labo1, labo2, opening and ending, which have none, the area's earliest own scene script); the MI_EVENT list is
-  emptied with the event lists.
+  emptied with the event lists;
+- Derrick's power level with full life and stamina for it, his guns emptied where he cannot have any, and Alex's
+  record for the two saves her scripts make (P4.7d, section 9). `--keep-weapons` and `--keep-alex` turn these off.
 
 **Why cross-area jumps stayed black (in-game test of the first version, 2026-11-14):** jumps inside hon_under
 worked, jumps to bettou loaded the area and then never updated Derrick, with or without the new flags and event
@@ -165,14 +167,17 @@ menu shows EMPTY. Copy the input slot's folder, replace `data.sav`, set the Name
 - ~~Chapters 7 and 9 scene per checkpoint~~ (done, P4.7b part 2: end of section 8). s03 (hon_hon) is
   done too (part 3: end of section 8); s04 (plant) has no scene switch. Check the `?` guesses in `SCENE_SCRIPTS` and
   `CH3_SCENES` in game.
-- Alex's AI script is not written. The two saves his scripts make in hon_hon (`save_cpai03_01` / `_02`) expect him on
-  `bhb_ai_s03c03_010_grn_NV` (198) / `bhb_ai_s03d02_010_rng_NV` (199).
-- The other in-scene saves (`save_cpai04_01`, `05b_01`, `08a_01`, `09*`) still have no position.
+- ~~Alex's AI script~~ (done, P4.7d: section 9) for `save_cpai03_01` / `_02`. An input save that holds Alex still
+  carries her, on her old script, to every other checkpoint.
+- In-scene saves still without a position: `save_cpai04_01`, `05b_01`, `08a_01`, `09c_01`, `09d_01`, `09d_02`,
+  `09e_01`. The game saves wherever Derrick stands and no script fixes the spot (`09a_01` does, and is filled in).
+  These saves also still get their area's chapter script, not the scene script that makes them.
 - ~~labo1 / labo2 have no chapter script: find what drives their story~~ (done, P4.7c: section 7).
 - ~~Give lab checkpoints the scene script and number 56 of their own scene~~ (done, P4.7e: end of section 7).
   Check `save_cp05b_09`, `_10` and `_14` in game: their scenes are guesses.
-- Decode the 0x84-byte records (0x4944) and the saved-object blocks; check whether weapons / powers need setting
-  for far jumps.
+- Decode the 0x84-byte records (0x4944) and the saved-object blocks.
+- Carried items (key cards, gas mask, body armour) are mapped but not set per checkpoint.
+- Nothing in section 9 has been tried in the game yet.
 - Confirm in game (test plan in the PR and in the kit's P4.7 notes).
 
 ## 7. What drives the story in labo1 / labo2 (P4.7c)
@@ -335,3 +340,87 @@ the roof and dropped Derrick through the floor. Scored against the section lette
 checkpoints), mismatches went from 23 to 15 with none added. 16 checkpoints moved to another section: bettou, cp02b_08,
 _12, cp03_09, cp04_02, cp05a_11 to _13, cp05b_05, cp06c_03, _05, _06, cp08a_07, _08, cp08b_03, _04. Some of the other 15 may be
 right as they are: a pack can also be named for the section ahead.
+
+## 9. Powers, guns and Alex (P4.7d)
+
+Found by reading the game's code and scripts; **not checked in game**.
+
+### The character record (0x454 bytes, Derrick and Alex alike)
+
+Written by `CharRecord_Write` 0x3A5C0, `LifeSave_Write` 0x49630 and 0x52690; read by `CharTask_Create` 0x3EDE0,
+`Char_ApplySpawnLife` 0x504F0 and 0x52770. Offsets are from the start of the record. All sure unless marked.
+
+| Offset | What |
+|---|---|
+| +0 / +2 / +0x450 | u16 0x1122, size 0x454, end mark 0x7532. Any other value: the character is not put back (`CharRecord_IsGone`) |
+| +4, +8 | event id, task flags |
+| +0xC, +0x28 | position, u16 turn |
+| +0x18 | second position (Derrick's record: taken as Alex's, a guess) |
+| +0x2C, +0x2E | u16 motion script, u16 AI script; +0x30 and +0x34 are their start arguments |
+| +0x38 | AI brain data (4 slots) |
+| +0xE0 | u16 life flags (1 = dead), +0xE2 u16 class (0 Derrick, 1 Alex) |
+| **+0xE4** | **u16 power level** |
+| +0xE8, +0xEC | f32 life, maximum life |
+| +0xF0, +0xF4 | f32 stamina, maximum stamina |
+| +0xF8 | 10 x s16 carried item ids, -1 = empty |
+| **+0x10C** | **10 weapon slots of 0x4C bytes**: s16 weapon id (-1 = none), then at +4 the weapon data: u16 clip size, in the clip, chamber size, in the chamber, reserve maximum (-1 = none), in reserve, then flags, mode and range / spread numbers |
+| +0x404 | s16 grenade id (-1 = none); +0x410 / +0x412 u16 most / held now |
+
+Derrick's slots: 0 fists (-2), 1 handgun (104), 2 MP5 (94), 3 rocket launcher (401), 4 T'lan laser (445).
+`bhb_mo_hero` sets up the slots of everyone but Derrick each time it starts; Derrick's only on a fresh start, so what
+the save holds for him survives a load.
+
+### Powers
+
+Powers are not separate fields. Every power comes from the level (the skills panel 0x123C90 reads the same number).
+On load the game works out maximum life and stamina again from the level (`Life_InitMax` 0x48B40) and cuts the saved
+values to fit.
+
+| Level | Life / stamina | Given by |
+|---|---|---|
+| 0 | 170 / 0 | start |
+| 1 | 250 / 0 | `s02d02_010_pow1` (bettou, flag 379) |
+| 2 | 250 / 150 | `s02d03_010_3tbt` (end of bettou, flag 389) |
+| 3 | 250 / 150 | `s03_HE` Pow_Up, `s03d03_020` (hon_hon, after `save_cpai03_02`) |
+| 4, 5 | 400 / 300 | `s05c07_020`, `s05c07_030` (labo2) |
+| 6 | 400 / 300 | `s06a03_020_pow4` (kyodo1, flags 1031-1034) |
+| 8 | 600 / 600 | `s08a08_030` (end of future2). 7 is never given |
+| 0, then 8 | | axis: `s09c04_020_room0` takes the powers away, the injection in room 3 (`bhb_mo_hero` state 595) gives 8 back |
+
+Derrick's life is also multiplied by the difficulty; the tool takes that factor from the input save. Alex: 400.
+
+`AREA_LEVEL` and `CP_LEVEL` in `tools/story_flags.py` hold the level per checkpoint. Guesses (`level_guess` in the
+table), because the checkpoint's own place in the story is a guess: `save_cp02b_04`, `05`, `06`, `08`, `10`, `11`,
+`12` (1), `save_cp05b_09`, `10` (3), `save_cp09d_09` (0: its box is between axis rooms 2 and 3). `save_cpai09d_02`
+is left as in the input save: no script makes it.
+
+### Guns
+
+**No script hands Derrick a gun.** The `Weapon_Give` calls in the scene motions are only for the other characters. He
+picks guns up or takes them from enemies, so what he holds is the player's choice and the input save's guns stay.
+Three places empty his hands, which makes "none" certain:
+
+| Script | When | Checkpoints set to none |
+|---|---|---|
+| `s02a02_100_tut3` (0x51D10: guns, rounds, grenades) | end of the tutorial, flag 264 | `opening`, `hon_under`, `save_cp02a_02` to `_05` |
+| `s07d05_010` (0x529A0: guns and items) | end of silo | `future` |
+| `s09c04_020_room0`, `s09c04_030` (same) | axis | `park3` |
+
+Later checkpoints in future, axis and park3 are left alone: he may have picked something up by then. The tool empties
+only what 0x51D10 does; it does not remove items.
+
+### Alex
+
+Her record has the same layout, so her AI script is at +0x2E too. `Resume_RestoreObjects` 0x2A3F0 only makes her when
+the size at 0x6A84 is not 0. In hon_hon the level's own Alex (`obj_navi_skin_shimono_L_LE_0_000`) waits until `s03_HE`
+switches her on while loading a scene pack that these two saves mark as already loaded (flag 491). So without a record
+she would likely be missing.
+
+| Save | Her script | Where her script puts her on load |
+|---|---|---|
+| `save_cpai03_01` | 198 `bhb_ai_s03c03_010_grn_NV` (flag 488) | 986.74, 560.58, -1486.26 |
+| `save_cpai03_02` | 199 `bhb_ai_s03d02_010_rng_NV` (flag 514) | 708.86, 596.0, -1793.83 |
+
+If the input save has Alex, only her position and scripts change. If not, the tool makes a plain record: the marks,
+motion script 11, full life, empty hands (`bhb_mo_hero` arms her). The fields come from the code that reads them; that
+a made-up record loads well is a guess until someone tries it.
