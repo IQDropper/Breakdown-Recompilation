@@ -1,21 +1,23 @@
-# The 552 guessed-flag sites (P3.4)
+# The guessed-flag sites (P3.4, fixed in P3.4a)
 
 Made by `tools/flag_sites.py` (read-only, about 20 s). **Nothing here was checked in the game.** Everything comes from
 reading the original code and the generated C.
 
 ## Result
 
-| Class | Sites | Meaning |
-|---|---|---|
-| Proven right | 547 | 516 are data that was translated as code, 3 are jump tables translated as code, 28 are spare copies of code that nothing enters |
-| **Proven wrong** | **3** | the game really gets there, and the branch is never taken when it should be |
-| Not proven | 2 | almost surely spare copies too, but one stored number each could not be explained |
-| **Total** | **552** | |
+| Class | Before (P3.4) | Now (P3.4a) | Meaning |
+|---|---|---|---|
+| Proven right | 547 | 548 | 516 are data that was translated as code, 3 are jump tables translated as code, 29 are spare copies of code that nothing enters |
+| **Proven wrong** | **3** | **0** | the game really gets there, and the branch is never taken when it should be |
+| Not proven | 2 | 2 | almost surely spare copies too, but one stored number each could not be explained |
+| **Total** | **552** | **550** | |
 
-One more wrong place was found that is **not** in the 552: `0x1B01A7` (see below). So there are **4 places to fix**.
+One more wrong place was **not** in the 552: `0x1B01A7`. So there were **4 places to fix, and all 4 are fixed**. The next
+two sections describe them as they were before the fix.
 
-The generated C in the main checkout still shows 577 sites (582 lines). It was made before PR #78. 25 of the 577 are
-inside the data ranges PR #78 added to `config/data_spots.json` and go away at the next translation: 577 - 25 = 552.
+`0x1000DD` still shows up as a site: the translator keeps a small spare copy that starts exactly there. Nothing
+enters that copy any more. The code the game runs now has the compare and the branch together (`sub_001000C0`,
+`sub_001000C4`).
 
 ## What a "guess" is
 
@@ -23,12 +25,12 @@ inside the data ranges PR #78 added to `config/data_spots.json` and go away at t
 taken**. It is not a guess that is sometimes right. The site is right only if the original cannot take the branch, or
 can never be there.
 
-## Wrong and unproven sites, highest risk first
+## Wrong (before the fix) and unproven sites, highest risk first
 
 No row has its own name in `config/function_names.csv`; the nearest known name is given. "Effect" is read from the
 code; what the player sees is a guess.
 
-| Risk | Site | Function | What should happen | What the translation does |
+| Risk | Site | Function | What should happen | What the translation did |
 |---|---|---|---|---|
 | High: wrong | `0x30410` `jl` | `0x30320`, draw callback of the Shadow Draw task (installed by `ShadowDraw_Create`, `0x30680`) | For each shadow in the list, a loop runs 3 times (`cmp esi,3`) and switches off the shadow slots this character must not use, then draws, then switches all 3 on again | The loop runs once. Only slot 0 is ever switched off; slots 1 and 2 stay on. Guess: a character's shadow is drawn into light boxes where it does not belong, and costs extra time |
 | Medium: wrong | `0x1000DD` `je` | `0x100084`, state 2 of the handler `0x100540` (pointer at `0x251338`; owner not known) | `0x101BF0(1.0)` says "did the animation just pass frame 1?". If yes, start sound `ds_se7145`, once | The sound start (`0x104260`) is called on **every** frame of that state. Guess: the sound stutters or restarts |
@@ -40,24 +42,24 @@ code; what the player sees is a guess.
 For both unproven sites the same branch inside the whole function gets its flags from a known compare. Only the spare
 copy guesses.
 
-## Exact fixes (separate work: needs a translation, a build and a game test)
+## How they were fixed (P3.4a)
 
-1. **`0x30410`**: remove the seed `0x30410` (source `ptr-table @0x1ea350`) from `config/seed_functions.json`. That
-   address is inside a video codec table, so the "pointer" is two 16-bit table numbers. The seed cuts the loop in half:
-   the `cmp` ends up in one C function and the `jl` in the next.
-2. **`0x1000DD`**: remove the seeds `0x1000C0` to `0x1000DF`, and for tidiness `0x100010` to `0x10005A` too. They come
-   from a list of counted numbers (`0x100050, 0x100051, ...` at `0x28F1A0`, `0x1000D9, ...` at `0x28F3C4`), not pointers.
-   Keep `0x100084`: it is a real jump table target (`0x100138`).
-3. **`0x1B0A42`**: the condition is `(eax & 0x7FF00000) == 0x7FF00000`. Both exits of the helper `0x1B2DD0` leave eax so
-   that this is exactly the lost flag, and nothing changes eax in between.
-4. **`0x1B01A7`**: same condition, from the helper `0x1B2D8D`. Today the C reuses the older `cmp ecx, 0x7FF00000` from
-   before the call. The general fix is for the translator to forget flags after a call.
-5. Optional clean-up, no change in behaviour expected: add these ranges to `config/data_spots.json`. It removes 519 of
-   the 552 sites: `0x1E4568-0x1E47F0`, `0x1E5C2B-0x1FE3D0`, `0x200F03-0x202914`, `0x202EC3-0x203D1C` (video codec
-   tables), `0x655DC-0x655E4`, `0xE7C80-0xE7C8C`, `0x1302D0-0x130330` (jump tables).
+1. **`0x30410`**: the seed `0x30410` (source `ptr-table @0x1ea350`) is gone from `config/seed_functions.json`. That
+   address is inside a video codec table, so the "pointer" was two 16-bit table numbers. The seed cut the loop in
+   half: the `cmp` ended up in one C function and the `jl` in the next. The whole function is now one piece.
+2. **`0x1000DD`**: the 60 seeds `0x100010` to `0x10005A` and `0x1000C0` to `0x1000DF` are gone. They came from a list of
+   counted numbers (`0x100050, 0x100051, ...` at `0x28F1A0`, `0x1000D9, ...` at `0x28F3C4`), not pointers.
+3. **`0x1B0A42`** and **`0x1B01A7`**: `patch_flag_spots.py` (run by `APPLY_ANALYSIS_PATCHES.cmd`) gives both branches
+   the condition `(eax & 0x7FF00000) == 0x7FF00000`. Every exit of the helpers `0x1B2DD0` and `0x1B2D8D` leaves eax so
+   that this is exactly the lost flag, and nothing changes eax in between. No other reached code reads flags across a
+   call, so a general rule in the translator was not needed.
 
-After 1 and 2, check that the next translation does not cut those two functions again, and that the tool's count of
-wrong sites drops by two.
+Checked by translating twice, with and without the fix, and comparing every function: 24 functions changed, all at
+these four places, and no new guesses appeared.
+
+Still open, optional, no change in behaviour expected: add these ranges to `config/data_spots.json`. It removes 519 of
+the sites: `0x1E4568-0x1E47F0`, `0x1E5C2B-0x1FE3D0`, `0x200F03-0x202914`, `0x202EC3-0x203D1C` (video codec tables),
+`0x655DC-0x655E4`, `0xE7C80-0xE7C8C`, `0x1302D0-0x130330` (jump tables).
 
 ## How it works
 
@@ -132,4 +134,5 @@ python tools/flag_sites.py --check
 python tools/flag_sites.py --show 0x0A0A74 --out D:\Emulation\packs\parallel_2027\flag_sites
 ```
 
-`--check` fails if the totals change, so it will report new totals after the next translation; update `EXPECT` then.
+`--check` fails if the totals change, or if the two helper branches lose their real condition. If a later translation
+changes the totals on purpose, update `EXPECT`.
