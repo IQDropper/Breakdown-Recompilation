@@ -161,8 +161,9 @@ menu shows EMPTY. Copy the input slot's folder, replace `data.sav`, set the Name
 
 ## 6. Open
 
-- ~~Chapter 8 (future, future2) scene per checkpoint~~ (done, P4.7b part 1: section 8). Still open: s03 (hon_hon),
-  s04 (plant), s07 (park, hill, silo), s09 (park2, silo2, hill2, park3, axis); how each works is in section 8.
+- ~~Chapter 8 (future, future2) scene per checkpoint~~ (done, P4.7b part 1: section 8).
+- ~~Chapters 7 and 9 scene per checkpoint~~ (done, P4.7b part 2: end of section 8). Still open: s03 (hon_hon) needs a
+  real replay; s04 (plant) has no scene switch. Check the `?` guesses in `SCENE_SCRIPTS` in game.
 - ~~labo1 / labo2 have no chapter script: find what drives their story~~ (done, P4.7c: section 7).
 - ~~Give lab checkpoints the scene script and number 56 of their own scene~~ (done, P4.7e: end of section 7).
   Check `save_cp05b_09`, `_10` and `_14` in game: their scenes are guesses.
@@ -275,4 +276,29 @@ the scene script kept in the save, not through s08. Before this fix every future
 Where a checkpoint sat between two scenes the earlier scene was picked when the next one starts from a trigger
 box, so walking on still hands the later scene. A scan of all 192 checkpoints now finds none whose script is
 missing from its area's pack. Not checked in game.
+
+### Chapters 7 and 9 (P4.7b part 2)
+
+`bhb_ai_s07_HE` has no flag checks: it always loads the park block and hands Derrick `bhb_ai_s07a02_HE` (2518),
+which only park carries. Every hill and silo checkpoint used to start on it, so Derrick would have been left out
+there (23 checkpoints, the same failure as future2). Derrick really walks out of park and hill on
+`bhb_ai_s07_HE2` (2511), which only sets the life group, so hill and silo now start on that. `bhb_ai_s09_HE` is the
+same kind of do-nothing script, so it stays right wherever no chapter 9 scene has started yet.
+
+The rest comes from the `leareahit_trigger` boxes whose OBSERVE_AND event sets HERO AI_SCRIPT, placed between the
+area's save boxes (`SCENE_SCRIPTS` in `tools/story_flags.py`):
+
+| Area | Checkpoints -> Derrick's script |
+|---|---|
+| park | 02-04 `s07_HE` (area start); 05-08 `s07b02_HE` (07, 08 guess); 09 `s07b02_060_HE` (guess); 10-11 `s07b03_HE` |
+| hill | start `s07_HE2`; 02 `s07b04_HE`; 03-05 `s07b05_020_HE` (04, 05 guess); 06-07 `s07c01_000_HE` (guess) |
+| silo | start `s07_HE2`; 02-13 and 16 `s07d01_HE`; 14-15 `s07d04_HE` (15 guess) |
+| hill2 | 02 `s09a03_HE` |
+| silo2 | 07-08 `s09b03_HE` (08 guess); the rest `s09_HE` (their save boxes share spots with the scene boxes, so the order is unclear) |
+| axis | all `s09_HE` (every scene box is past cp09d_08; cp09d_09 sits among the room boxes, left alone) |
+| park3 | 03 `s09d01_020_HE` (guess); 02 sits on its own scene box |
+
+`python tools/story_flags.py --check` now fails if any checkpoint's script, or a script it always hands on, is
+missing from that area's pack (flag-driven pickers such as s02/s06/s08 are skipped; the opening's own hand-off
+to chapter 2 is allowed). It finds the 23 old hill/silo problems in the previous data and none now.
 
