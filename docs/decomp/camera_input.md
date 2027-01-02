@@ -28,7 +28,7 @@ is a fixed 65 degrees, measured left to right.
 | 3 | `Pad_ReadPort` 0x22B50 | Raw block for menus, 0x2988B0 + port*100. The stick also works as a D-pad here. |
 | 4 | `Pad_ApplyLayout` 0x22C80 | Game block, 0x29BE70 + player*0x1B0, with buttons moved by the layout. Triggers need over 140. Sticks are copied as they are. |
 | 5 | `Key_Update` 0x540E0 | One item per character: dead zone, look invert, masks, history (section 2). |
-| 6 | Script pad commands | `Pad_Pressed`, `Pad_StickAngle` and so on, run inside `Char_Update`. |
+| 6 | Script pad commands | `Pad_Pressed`, `Pad_MoveAngle` and so on, run inside `Char_Update`. |
 
 Order inside `CharTask_Update`: choose the current pad item (`Key_SetCurrent`) and virtual pad, run the AI
 brain step, tell the pad code if there is a lock-on target (`Key_SetLockOn`), `Key_Update`, `Char_Update`
@@ -103,8 +103,8 @@ Pool 0x2A9BA8, named `key_mgr` in the game, 0x1E3C bytes per item. The slot numb
 | +0x3C | 0x10 x 480 | history: 4 axes, buttons, frame time |
 
 The history is for timing moves. `Key_PressedInTime` asks "was this button pressed in that window?", and the
-flick tests ask "did the stick just cross this limit?". Script commands `Pad_Vibrate` and
-`Pad_Vibrate2`..`5` are these flick tests. They have nothing to do with rumble (section 7).
+flick tests ask "did the stick just cross this limit?". The script commands
+`Pad_Flick*` are these tests (once named `Pad_Vibrate*`, but they have nothing to do with rumble, section 7).
 
 The **virtual pad** is a small block {buttons, right X, right Y, left X, left Y} in the AI brain
 (pool 0x2A9B88, item +0xE10). Enemies and friends "press" buttons on it, and run through the same pad code.
@@ -279,8 +279,8 @@ Both are plans from reading the code. Nothing was built or tried.
 | 0x83430 | `Script_HeroDist140` | `Script_HeroPadIdleTime` | returns the idle time, not a distance |
 | 0x81E80, 0x81D80, 0x81DC0 | `Script_AIGrabTarget`, `GrabChar`, `GrabRelease` | `Script_AILookAtTarget`, `LookAtChar`, `LookStop` | they drive the forced look, not grabs |
 
-`config/aas2_natives.csv` and `docs/formats/aas2.md` still use the old command names. In particular
-`Pad_TriggerL` (#262) is not a trigger: it is right stick up/down.
+`config/aas2_natives.csv` and `docs/formats/aas2.md` use the matching command names. `Pad_LookAxisY` (#262) was once
+`Pad_TriggerL`, but it is right stick up/down, not a trigger.
 
 ## 8. Left open
 

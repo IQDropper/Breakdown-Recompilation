@@ -49,7 +49,7 @@ SHOW = {
     1518: ('SCREEN', 'fade out over {0} frames to colour {1} {2} {3}'),
     1254: ('SCREEN', 'play movie file {0}.xmv'), 746: ('SCREEN', 'game state: next scene {0}'),
     584: ('CAMERA', None), 78: ('CAMERA', None), 918: ('CAMERA', 'set Derrick\'s look limits ({0} {1} {2} {3} ...)'),
-    624: ('OBJECT', None), 464: ('OBJECT', None), 648: ('OBJECT', None), 850: ('OBJECT', None),
+    624: ('OBJECT', None), 648: ('OBJECT', None), 850: ('OBJECT', None),
     936: ('SOUND', 'stream {0} at this character'), 932: ('SOUND', 'stream {0}'), 628: ('SOUND', 'stream {0}'),
     631: ('SOUND', 'stream {0} at this character'), 940: ('SOUND', 'stream {3} at a point'),
     18: ('SOUND', 'sound effect bank {0} tone {1}'), 630: ('SOUND', 'sound effect bank {0} tone {1} at this character'),
@@ -71,9 +71,6 @@ PEOPLE = {'HE': 'Derrick', 'NV': 'Alex', 'hero': 'Derrick', 'navi': 'Alex', 'bur
 
 # ---------------------------------------------------------------- following a script
 
-# The comparison built-ins as the handlers really do them (table 0x24D580: 7 = setg at 0xAA6F0, 8 = setge, 9 = setl,
-# 10 = setle; 40-43 the same for floats at 0xAACD0..). aas2_dis.py has less / greater the other way round.
-COMPARE = {7: 'gt', 8: 'ge', 9: 'lt', 10: 'le', 40: 'fgt', 41: 'fge', 42: 'flt', 43: 'fle'}
 
 def const(v):
     return isinstance(v, (int, float))
@@ -190,7 +187,7 @@ def trace(aas2):
             out.append((n, a, g))
             r = ('x', '%s(%s)' % (A.short_name(n), ', '.join(text(x) for x in a)))
         elif name == 'CAL':
-            op = COMPARE.get(arg) or A.CAL_OPS.get(arg, '')
+            op = A.CAL_OPS.get(arg, '')
             a, b = (st[-2] if len(st) > 1 else None), (st[-1] if st else None)
             if op in A.BINOPS:
                 sym = A.BINOPS[op]
@@ -356,7 +353,7 @@ class Clip:
                     elif cmd == C_CAPTION_STOP:
                         stops = True
                     elif cmd == C_SCRIPT_END and part == 'run' and n == 0:
-                        self.ends = True          # 455 stops this script; the director then sees AI_CharIdle() == 1
+                        self.ends = True          # 455 stops this script; the director then sees AI_ClipEnded() == 1
                     elif cmd in SHOW and SHOW[cmd][0] in ('SOUND', 'LINE', 'PAD', 'SCREEN') and \
                             not any('Hit_' in x for x in g) and n == 0:
                         self.extra.append((cmd, a, g))
@@ -474,7 +471,7 @@ def mmss(t):
     return '%6.2fs' % t
 
 
-PLAIN = [(r'AI_CharIdle\(\) (?:!= 0|== 1)', 'the clip has ended'), (r'AI_CharIdle\(\) == 0', 'the clip is running'),
+PLAIN = [(r'AI_ClipEnded\(\) (?:!= 0|== 1)', 'the clip has ended'), (r'AI_ClipEnded\(\) == 0', 'the clip is running'),
          (r'Event_GetMode\((\w*areahit\w*)\) == 2', r'Derrick is in box \1'),
          (r'Event_GetMode\((\w*areahit\w*)\) != 2', r'Derrick is not in box \1'),
          (r'Global_IsOn\((\d+)\) (?:== 1|!= 0)', r'flag \1 is on'),
@@ -549,7 +546,7 @@ def show(game, cmd, a, chapter, more):
         return ['CAMERA   ' + (nm if nm else 'clip off')]
     if cmd == 532:
         return caption_lines(game, a[0], chapter) if isinstance(a[0], int) else ['LINE     caption %s' % text(a[0])]
-    if cmd in (624, 464, 648, 850):
+    if cmd in (624, 648, 850):
         name = text(a[0])
         e = game.level()[0].get(name)
         if e is None and not more:
@@ -663,7 +660,7 @@ def timeline(game, i, chapter, more, out, only=None):
             lim = limit(g[0]) if len(g) == 1 and '||' not in g[0] and '&&' not in g[0] else None
             if not g:
                 step = 0.0
-            elif len(g) == 1 and re.match(r'\(?AI_CharIdle\(\) (!= 0|== 1)\)?$', g[0]) and longest:
+            elif len(g) == 1 and re.match(r'\(?AI_ClipEnded\(\) (!= 0|== 1)\)?$', g[0]) and longest:
                 step = longest
             elif lim is not None:
                 step = lim

@@ -44,8 +44,7 @@ Argument order, from the command wrappers 0x9EB30 and 0x9ED90:
     Motion_SetFaceHands (#209)  face, left hand, right hand, body: older way, animations only, a few clips
     #879 / #951             as #878 / #950, with a sound bank and tone instead of the stream name
 
--1 means "none". The names in `config/aas2_natives.csv` are off: in #950 `b` is the camera, in both `animProp` is the
-caption id and `flag` is the sync group.
+-1 means "none".
 
 | Offset | Meaning | Offset | Meaning |
 |---|---|---|---|
@@ -69,7 +68,7 @@ So picture, voice and text stay together because they **start** together. Nothin
 Scripts use sync group 0 (1701 calls), 1 (211) and 2 (10). 692 of the 1922 calls name a voice stream.
 
 **How a clip ends (sure).** The clip script tests `MotionSet_IsPlaying()` and then calls command #455, which stops the
-script (0x5F0D0, 0x5EDE0, 0x5ED30). The director sees `AI_CharIdle()` (#454) become 1. A looping clip never calls
+script (0x5F0D0, 0x5EDE0, 0x5ED30). The director sees `AI_ClipEnded()` (#454) become 1. A looping clip never calls
 #455: it holds until the director gives another clip.
 
 **If the character is hit.** The clip scripts also carry hit code: 413 motion-set calls take their body from a
@@ -88,7 +87,7 @@ A camera path is **data**: a normal animation `gym_*_CM_*`. 306 exist and 298 ha
 
 - The clip sits in the slot at character +0x4934 (animation id at +0x4936). `CamAnim_Update` 0x860C0 samples it only
   when the look mode is 2, 3 or 6 **and** it has three tracks. The matrix goes to +0x48F0, the view angle to +0x4930.
-- `Look_Update` 0x5C910 then builds the eye view: character matrix x clip camera, turned by 180 degrees. Jump table
+- `Look_BuildEyeMatrix` 0x5C910 then builds the eye view: character matrix x clip camera, turned by 180 degrees. Jump table
   0x5D404 picks the variant:
 
 | Look mode | View | Used with a camera in scene clips |
@@ -184,14 +183,11 @@ Checks run on the tool: every scene prints without an error; all 871 started cli
 printout; all 164 camera clips used decode; of 662 motion sets with a caption, 632 start their last page before the
 clip ends. In the rest, 15 have no animation to compare with and 15 run past it, mostly face-only or looping clips.
 
-## 8. Corrections to other files (not changed here)
+## 8. Corrected in other files (P4.8a)
 
-1. **Greater and less are swapped** in `tools/aas2_dis.py` (`CAL_OPS`) and [aas2.md](aas2.md). The handlers in table
-   0x24D580 say 7 `gt` (0xAA6F0, `setg`), 8 `ge`, 9 `lt` (0xAA750, `setl`), 10 `le`; and 40 `fgt`, 41 `fge`, 42 `flt`,
-   43 `fle`. `cutscene_dump.py` corrects this for itself. `tools/story_flags.py` uses the swapped table, so its
-   checkpoint results should be run again after the fix. Whether any of them change is not known.
-2. **Command #455 is `Script_End`**, not `State_Restart`.
-3. The argument names of #209, #878, #879, #950 and #951 (section 2).
+Greater and less were swapped in `tools/aas2_dis.py` and [aas2.md](aas2.md), #455 was called `State_Restart`, and the
+argument names of #209, #878, #879, #950 and #951 were wrong. All are fixed. The checkpoint data was made again after
+the fix and did not change.
 
 ## 9. Still open
 
@@ -207,9 +203,9 @@ Functions: 0x60900 `MotionSet_Play`, 0x60A50 `MotionSet_PlaySelf`, 0x60AA0 `Moti
 0x60010 `MotionSet_IsFinished`, 0x600B0 `MotionSet_Time`, 0x60120 `MotionSet_UpdateBankVoice`,
 0x601E0 `MotionSet_Init`, 0x602E0 `MotionSet_GroupReady`, 0x60390 `MotionSet_GroupGo`, 0x60860 `MotionSet_Stop`,
 0x60C10 `MotionSet_IsPlaying`, 0x860C0 `CamAnim_Update`, 0x861E0 `CamAnim_Reset`, 0x590B0 `CamAnim_SetFrame`,
-0x59050 `CamAnim_SetIfNew`, 0x5C910 `Look_Update`, 0x5C270 `Look_StickTurn`, 0x5D480 `Look_SetMode`,
-0x54610 `Key_DetachPad`, 0x54650 `Key_RestorePad`, 0x53B60 `Key_Clear`, 0x535A0 `AI_SetPadTaken`,
+0x59050 `CamAnim_SetIfNew`, 0x5C910 `Look_BuildEyeMatrix`, 0x5C270 `Look_ReadPeek`, 0x5D480 `Look_SetMode`,
+0x54610 `Key_AITakePad`, 0x54650 `Key_AIReturnPad`, 0x53B60 `Key_ResetHistory`, 0x535A0 `AI_SetPadTaken`,
 0x3CFB0 `Char_ScriptStopped`, 0x5F0D0 `Runner_End`, 0x5ED30 `Runner_Stop`, 0x5EC40 `Runner_Load`,
 0x5EDE0 `Runner_Update`.
 
-Commands: #455 `Script_End`; #454 `AI_ClipEnded` (now `AI_CharIdle`).
+Commands: #455 `Script_End`; #454 `AI_ClipEnded` (both now in `config/aas2_natives.csv`).

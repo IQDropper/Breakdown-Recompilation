@@ -13,9 +13,9 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 9,Pad_StickAngleR,,right stick direction in degrees (axes 2/3),0x896B0,0x89190,,float,182,likely
 10,Pad_Stick10,,stick value (0x87DE0),0x896C0,0x89160,,float,1,maybe
 11,Pad_StickAngleL,,left stick direction in degrees (axes 0/1),0x896D0,0x89170,,float,88,likely
-12,Pad_StickTilt,,left stick tilt 0..1 (length of the stick vector),0x896E0,0x891A0,,float,124,likely
-13,Pad_StickAngle,,left stick direction in degrees (atan2 of the two axes; 0 when centred),0x896F0,0x891B0,,float,407,likely
-14,Pad_StickAxis2,,stick axis 2 as -1..1,0x89700,0x891E0,,float,1364,likely
+12,Pad_MoveTilt,,"tilt 0..1 of the walking stick (side-step and forward, axes 0 and 3) with the lock-on swap",0x896E0,0x891A0,,float,124,likely
+13,Pad_MoveAngle,,direction in degrees of the walking stick (axes 0 and 3) with the lock-on swap; fed to Move_SetDir,0x896F0,0x891B0,,float,407,likely
+14,Pad_TurnAxis,,"turning axis (axis 2, left stick left/right) with the lock-on swap, -1..1",0x89700,0x891E0,,float,1364,likely
 15,Pad_Stick15,,stick value (0x88410),0x89710,0x891F0,,float,1,maybe
 16,,,,0x89720,0x891C0,,float,0,
 17,,,,0x89730,0x891D0,,float,0,
@@ -60,7 +60,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 56,,,,0x89AE0,0x161680,f,,0,
 57,Char_Set328,f,char+0x328 = f,0x89B00,0x98790,f,,1,maybe
 58,Move_SetSpeed2DC,f,mover (char+0x2DC) first value = f,0x89B20,0x987A0,f,,1,maybe
-59,Move_SetDir,deg,mover (char+0x2DC) +0xA0 = direction as 16-bit angle; fed from Pad_StickAngle,0x89B40,0x987B0,f,,56,likely
+59,Move_SetDir,deg,mover (char+0x2DC) +0xA0 = direction as 16-bit angle; fed from Pad_MoveAngle,0x89B40,0x987B0,f,,56,likely
 60,Move_SetAccel,v,mover +0x98 = v (sign forced); 0.15 / 0.618 next to Move_SetSpeedAbs,0x89B60,0x987E0,f,,54,maybe
 61,Move_SetSpeedAbs,v,mover +0x94 = absolute value of v (walk speed from the stick),0x89B80,0x98800,f,,67,likely
 62,Move_SetDecel,v,mover +0x9C = v (sign forced); 0 / 1e7,0x89BA0,0x98820,f,,54,maybe
@@ -210,7 +210,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 206,,,,0x8AC10,0x161680,iiff,,0,
 207,,,,0x8A560,0x52A10,,int,0,
 208,,,,0x8A560,0x52A10,,int,0,
-209,Motion_SetFaceHands,a face handL handR,"sets char+0x499A then face and hand animations (calls #596, #597, #598)",0x8A9C0,0x9EAF0,iiii,,14,likely
+209,Motion_SetFaceHands,animFace animHandL animHandR animBody,"sets the body animation on layer 0 (if not below 0), then face and hands (same handlers as #596, #597, #598)",0x8A9C0,0x9EAF0,iiii,,14,sure
 210,State_ChangeRandom3,a b c,changes to one of three states at random,0x8AA00,0x9F120,iii,,19,likely
 211,Char_LookAtObj,id,this character looks at object id (look mode),0x8AA30,0x9F180,i,,228,likely
 212,Char_LookStop,,stops looking (0x4D610),0x8AA50,0x9F1B0,,,226,likely
@@ -250,7 +250,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 246,,,,0x8ADB0,0x87EC0,,float,0,
 247,Pad_StickTiltL2,,left stick tilt variant,0x8ADC0,0x88160,,float,60,maybe
 248,,,,0x8ADD0,0x88240,,float,0,
-249,Pad_StickTiltR2,,right-stick tilt (0x545E0 + 0x87A20),0x8ADE0,0x88620,,float,18,maybe
+249,Pad_StickTiltLeft,,left stick tilt (axes 2 and 3) after the stick layout swap (0x545E0 + 0x87A20),0x8ADE0,0x88620,,float,18,likely
 250,Pad_StickTiltR,,right stick tilt 0..1 (raw axes),0x8ADF0,0x88700,,float,64,maybe
 251,,,,0x8AE00,0x88460,,float,0,
 252,Pad_StickAngleR3,,right-stick angle (0x545E0 + 0x87AA0),0x8AE10,0x88540,,float,8,maybe
@@ -263,7 +263,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 259,,,,0x8AE80,0x88A40,,float,0,
 260,,,,0x8AE90,0x88A90,,float,0,
 261,,,,0x8AEA0,0x889A0,,float,0,
-262,Pad_TriggerL,,left trigger 0..1 (analog axis 1 raw),0x8AEB0,0x889F0,,float,78,maybe
+262,Pad_LookAxisY,,"right stick up/down (axis 1), -1..1; the hero picks the up/down look speed from it. Not a trigger",0x8AEB0,0x889F0,,float,78,sure
 263,,,,0x8AEC0,0x9A290,ifff,int,0,
 264,,,,0x8AF00,0x9A2B0,ifff,int,0,
 265,,,,0x8AF40,0x9A2D0,ifff,int,0,
@@ -298,8 +298,8 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 294,Look_Set100,deg,look controller (char+0x3A0) +0x100,0x8B360,0x99610,f,,3,maybe
 295,Look_Set104,deg,look controller (char+0x3A0) +0x104,0x8B380,0x99640,f,,1,maybe
 296,Look_SetSpeed,f,"look controller speed (+0xFC, whole number)",0x8B3A0,0x99670,f,,63,maybe
-297,Look_SetYawMin,deg,look controller (char+0x3A0) +0x108 limit,0x8B3C0,0x996A0,f,,6,maybe
-298,Look_SetYawMax,deg,look controller (char+0x3A0) +0x10C limit,0x8B3E0,0x996D0,f,,6,maybe
+297,Look_SetPitchMin,deg,look controller (char+0x3A0) +0x108: pitch limit in Look_Update,0x8B3C0,0x996A0,f,,6,likely
+298,Look_SetPitchMax,deg,look controller (char+0x3A0) +0x10C: pitch limit in Look_Update,0x8B3E0,0x996D0,f,,6,likely
 299,Look_GetEyeYaw,,look controller (char+0x3A0) +0x24 as degrees (debug 'EyeYaw'),0x8B400,0x997B0,,float,21,likely
 300,,,,0x8B410,0x997D0,,float,0,
 301,Look_SetYaw,deg,look controller (char+0x3A0) yaw (0x5D570),0x8B420,0x99810,f,,6,maybe
@@ -455,8 +455,8 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 451,,,,0x8C530,0x7D170,i,int,0,
 452,,,,0x8C550,0x7D190,i,float,0,
 453,,,,0x8C570,0xAC6E0,s,int,0,
-454,AI_CharIdle,,AI's character status +0x17A == 0,0x8C590,0xAC1E0,,int,527,maybe
-455,State_Restart,,runner+0xE = 1,0x8C5A0,0xAB940,,,912,guess
+454,AI_ClipEnded,,"1 when the motion script of the AI's character has stopped (status +0x17A == 0, 0x3CFB0)",0x8C590,0xAC1E0,,int,527,sure
+455,Script_End,,"stops the script that calls it (runner +0xE = 1, 0x5F0D0)",0x8C5A0,0xAB940,,,912,sure
 456,AI_SetMotScript,script b,"gives the AI's character a new motion script (bhb_mo_* / mo_*), saving the old one",0x8C5B0,0xAC200,ii,,1744,sure
 457,AI_MotScriptOf,,current motion script of the AI's character (+0x5FFC),0x8C5D0,0xAC260,,int,92,likely
 458,,,,0x8C5E0,0xAC280,,int,0,
@@ -624,7 +624,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 620,Char_HeadLookAt,x y z frames,"head looks at a point (char+0x7950, 0x5DDD0)",0x8D760,0x97F00,ffff,,8,maybe
 621,,,,0x8D7A0,0x97F30,fff,,0,
 622,Char_SetHeadTurn,deg frames,"head/neck turn (char+0x7950, 0x5DE30)",0x8D7D0,0x97F60,ff,,12,maybe
-623,Look_SetParams2,a b c d e f g h i,"nine look/head controller values for this character (0x5D7D0, same as Look_SetParams)",0x8D7F0,0x979F0,fffffffff,,3,likely
+623,CamShake_Rotation2,a b c d e f g h i,"rotation shake for this character (CamShake_StartRotation 0x5D7D0, same as CamShake_Rotation)",0x8D7F0,0x979F0,fffffffff,,3,likely
 624,Obj_SetMode2,name mode,mode of a named object/voice ('ds_*_VO_*'),0x8D860,0x82180,si,,572,likely
 625,,,,0x8ECE0,0x161680,,,0,
 626,Char_Set354,f,char+0x354 = f,0x8D880,0x9C8C0,f,,1,maybe
@@ -879,8 +879,8 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 875,Motion_LayerAnimId,layer,"animation layer id (char+0x4D0, 0x58F70)",0x8F370,0x98CD0,i,int,5,maybe
 876,Motion_LayerCheck3,layer v,animation layer check (0x84DF0),0x8F390,0x99060,ii,int,4,maybe
 877,,,,0x8F3C0,0x98FD0,i,int,0,
-878,Motion_PlaySet,animFace animHandL animHandR animBody animProp voice flag,cutscene: face/hand/body/prop animations plus a voice line ('ds_*_VO_*'); stored at char+0x5B8C,0x8F3E0,0x9EB30,iiiiisi,,2311,sure
-879,Motion_PlaySetB,,"motion set on this character (0x60A50), 8 values",0x8F440,0x9EB80,iiiiiiii,,23,likely
+878,Motion_PlaySet,animFace animHandL animHandR animBody caption voice sync,"cutscene: face, hand and body animations, a caption, a voice line ('ds_*_VO_*') and a sync group; stored at char+0x5B8C",0x8F3E0,0x9EB30,iiiiisi,,2311,sure
+879,Motion_PlaySetB,animFace animHandL animHandR animBody caption bank tone sync,same as #878 with a sound bank and tone instead of the voice stream (0x60A50),0x8F440,0x9EB80,iiiiiiii,,23,sure
 880,,,,0x8F4B0,0x9EBD0,iiiiiisi,,0,
 881,MotionSet_PlayOn9,,"motion set on character id (0x60AA0), 9 values",0x8F520,0x9EC40,iiiiiiiii,,16,likely
 882,,,,0x8F590,0x9F5B0,fffs,int,0,
@@ -919,10 +919,10 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 915,,,,0x8FA00,0x9C3C0,i,float,0,
 916,,,,0x8FA20,0x9C400,i,int,0,
 917,Cat_Set1C4,f,cat object +0x1C4 = f,0x8FA40,0xAF290,f,,2,maybe
-918,Hero_LookSetParams,a b c d e f g h i,"nine look/head controller values for Derrick (0x5D7D0, same as Look_SetParams)",0x8FA60,0x82620,fffffffff,,35,likely
-919,Hero_LookCmd5D850,,Derrick's look controller command (0x5D850),0x8FAD0,0x826B0,,,1,maybe
+918,Hero_CamShakeRotation,a b c d e f g h i,rotation shake on Derrick's view (CamShake_StartRotation 0x5D7D0),0x8FA60,0x82620,fffffffff,,35,likely
+919,Hero_CamShakeRotationStop,,stops the rotation shake on Derrick's view (0x5D850),0x8FAD0,0x826B0,,,1,likely
 920,,,,0x8FAE0,0x827C0,fffff,,0,
-921,Hero_LookCmd5D9B0,,Derrick's look controller command (0x5D9B0),0x8FB20,0x82820,,,1,maybe
+921,Hero_CamShakeZoomStop,,stops the zoom kick on Derrick's view (0x5D9B0),0x8FB20,0x82820,,,1,likely
 922,Char_StopNamedMotion,,"stops the named action (0x4C240, char+0x7940)",0x8FB30,0x9DEF0,,,3,maybe
 923,,,,0x8FB40,0x826E0,,int,0,
 924,,,,0x8FB50,0x82850,,int,0,
@@ -951,8 +951,8 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 947,,,,0x8FE80,0x9A830,,float,0,
 948,Pad_RumbleById,n,rumble effect n for this character's pad (0x157750) if it is a player,0x8FE90,0x9CEF0,i,,39,likely
 949,Pad_RumblePlay,pattern,starts rumble pattern n on Derrick's controller (0x157750),0x8FEB0,0x9CF50,i,,74,likely
-950,Motion_PlaySetEx,mode b animFace animHandL animHandR animBody animProp voice flag,same as #878 with two leading settings (mode 2 in cutscenes),0x8FED0,0x9ED90,iiiiiiisi,,2128,sure
-951,Motion_PlaySetC,,"motion set on this character (0x60A50), 10 values",0x8FF40,0x9EDE0,iiiiiiiiii,,23,likely
+950,Motion_PlaySetEx,lookMode animCamera animFace animHandL animHandR animBody caption voice sync,same as #878 with the look mode and a camera animation first (mode 2 in cutscenes),0x8FED0,0x9ED90,iiiiiiisi,,2128,sure
+951,Motion_PlaySetC,lookMode animCamera animFace animHandL animHandR animBody caption bank tone sync,same as #950 with a sound bank and tone instead of the voice stream (0x60A50),0x8FF40,0x9EDE0,iiiiiiiiii,,23,sure
 952,Game_Cmd952,n,calls 0x27F70,0x8FFC0,0x82EA0,i,,240,maybe
 953,Game_Is27F90,,1 if 0x27F90 returns 1 (game state +0x284),0x8FFE0,0x82EC0,,int,4,maybe
 954,,,,0x8FFF0,0x976D0,,int,0,
@@ -1220,8 +1220,8 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1216,,,,0x91D40,0x9AE60,,,0,
 1217,,,,0x91D50,0x9AE80,f,,0,
 1218,Motion_LayerStop01,,stops animation layers 0 and 1,0x91D70,0x9AEC0,,,10,maybe
-1219,Look_SetPitchSpeed,v,look controller (char+0x3A0) +0xC/+0xE (0x5D430),0x91D80,0x99430,f,,23,maybe
-1220,Look_Reset1220,,look controller (char+0x3A0) reset (0x5D470; pistol shot debug),0x91DA0,0x99450,,,20,maybe
+1219,Look_SetBlendFrames,frames,length of the view blend (0x5D430),0x91D80,0x99430,f,,23,likely
+1220,Look_CancelBlend,,stops the view blend (0x5D470),0x91DA0,0x99450,,,20,likely
 1221,AI_CharMotionId,part,AI's character current motion id of part 0/1 (+0x4F2 / +0x652; debug 'HE motion ID'),0x91DB0,0x7C480,i,int,48,likely
 1222,,,,0x91DD0,0x7DAA0,if,int,0,
 1223,,,,0x91E00,0x7DAC0,if,int,0,
@@ -1474,11 +1474,11 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1470,,,,0x93F00,0x83900,,int,0,
 1471,,,,0x93F10,0x833E0,i,,0,
 1472,Char_SetHitFlag4,on,AI's character hit block (char+0x6030) flag 4,0x93F30,0x823F0,i,,130,maybe
-1473,Hero_SetObjFlags140,bits,Derrick's object +0x140 bits (0x3D5B0),0x93F50,0x83400,i,,11,maybe
-1474,Hero_ClearObjFlags140,,Derrick's object +0x140 flags (0x3D5E0),0x93F70,0x83420,,,6,maybe
+1473,Hero_MaskButtons,bits,hides these buttons from Derrick (0x3D5B0),0x93F50,0x83400,i,,11,likely
+1474,Hero_ClearButtonMask,,shows the hidden buttons again (0x3D5E0),0x93F70,0x83420,,,6,likely
 1475,,,,0x93F80,0x82420,,int,0,
 1476,AI_ObjValue3D070,n,AI's object value (0x3D070),0x93F90,0xAC240,i,,2,maybe
-1477,Look_SetParams,a b c d e f g h i,nine look/head controller settings (0x5D7D0),0x93FB0,0x97BC0,fffffffff,,63,maybe
+1477,CamShake_Rotation,a b c d e f g h i,rotation shake of the view (CamShake_StartRotation 0x5D7D0),0x93FB0,0x97BC0,fffffffff,,63,likely
 1478,,,,0x94020,0x97C30,,,0,
 1479,,,,0x94030,0x97C50,,int,0,
 1480,,,,0x94040,0x97D00,fffff,,0,
@@ -1499,18 +1499,18 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1495,,,,0x941E0,0x7CE10,,float,0,
 1496,,,,0x941F0,0x7CE40,,int,0,
 1497,,,,0x94200,0x9D070,,int,0,
-1498,Pad_Vibrate4,strength frames,"pad vibration (0x89200 mode 0, motor set 2)",0x94240,0x89430,ff,int,4,likely
-1499,Pad_Vibrate,strength frames,"pad vibration: strength -1..1 (x220), frames 8..240 (0x89200, motor set 3)",0x94210,0x89450,ff,int,40,likely
-1500,Pad_Vibrate5,strength frames,"pad vibration (0x89200 mode 0, motor set 0)",0x94270,0x89470,ff,int,2,likely
-1501,,,,0x942A0,0x89490,ff,int,0,
-1502,,,,0x94240,0x89430,ff,int,0,
-1503,,,,0x94210,0x89450,ff,int,0,
-1504,,,,0x94270,0x89470,ff,int,0,
-1505,,,,0x942A0,0x89490,ff,int,0,
-1506,,,,0x942D0,0x89330,ff,int,0,
-1507,,,,0x94300,0x89350,ff,int,0,
-1508,,,,0x94330,0x89370,ff,int,0,
-1509,,,,0x94360,0x89390,ff,int,0,
+1498,Pad_FlickLeftXLockOn,limit frames,"stick flick test: left stick left/right crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94240,0x89430,ff,int,4,sure
+1499,Pad_FlickLeftYLockOn,limit frames,"stick flick test: left stick up/down crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94210,0x89450,ff,int,40,sure
+1500,Pad_FlickRightXLockOn,limit frames,"stick flick test: right stick left/right crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94270,0x89470,ff,int,2,sure
+1501,Pad_FlickRightYLockOn,limit frames,"stick flick test: right stick up/down crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x942A0,0x89490,ff,int,0,sure
+1502,Pad_FlickLeftXLockOn2,limit frames,"stick flick test: left stick left/right crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94240,0x89430,ff,int,0,sure
+1503,Pad_FlickLeftYLockOn2,limit frames,"stick flick test: left stick up/down crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94210,0x89450,ff,int,0,sure
+1504,Pad_FlickRightXLockOn2,limit frames,"stick flick test: right stick left/right crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94270,0x89470,ff,int,0,sure
+1505,Pad_FlickRightYLockOn2,limit frames,"stick flick test: right stick up/down crosses limit (-1..1) within frames; with the lock-on swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x942A0,0x89490,ff,int,0,sure
+1506,Pad_FlickLeftX,limit frames,"stick flick test: left stick left/right crosses limit (-1..1) within frames; with the stick layout swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x942D0,0x89330,ff,int,0,sure
+1507,Pad_FlickLeftY,limit frames,"stick flick test: left stick up/down crosses limit (-1..1) within frames; with the stick layout swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94300,0x89350,ff,int,0,sure
+1508,Pad_FlickRightX,limit frames,"stick flick test: right stick left/right crosses limit (-1..1) within frames; with the stick layout swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94330,0x89370,ff,int,0,sure
+1509,Pad_FlickRightY,limit frames,"stick flick test: right stick up/down crosses limit (-1..1) within frames; with the stick layout swap (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94360,0x89390,ff,int,0,sure
 1510,AI_SetHit63330,n,AI's character hit-block value (0x63330),0x94390,0x823B0,i,,10,maybe
 1511,Sound_FadeStream,id frames,fades a sound stream over frames (0x23770),0x943B0,0x894E0,if,,10,maybe
 1512,Stream_Release,handle,0x2E5B0(handle),0x943D0,0x9F4E0,i,,1,maybe
@@ -1546,10 +1546,10 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1542,AI_Get41E,,AI brain +0x14 block +0x41E (0x78FE0),0x94700,0x820E0,,int,31,maybe
 1543,Char_SnapBones,,copies the bone matrices of this character (0x63B20),0x94710,0x9CA30,,,64,maybe
 1544,AI_PointFromHome,slot,AI point slot = the AI object's home point (0x3AF00); was AI_PointSetObj,0x94720,0x7C740,i,,78,maybe
-1545,Pad_Vibrate2,strength frames,"pad vibration, motor set 2 (0x89200)",0x94740,0x893B0,ff,int,19,likely
-1546,Pad_Vibrate3,strength frames,"pad vibration, motor set 2 variant (0x89200)",0x94770,0x893D0,ff,int,9,likely
-1547,,,,0x947A0,0x893F0,ff,int,0,
-1548,,,,0x947D0,0x89410,ff,int,0,
+1545,Pad_FlickLeftXRaw,limit frames,"stick flick test: left stick left/right crosses limit (-1..1) within frames; raw axis (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94740,0x893B0,ff,int,19,sure
+1546,Pad_FlickLeftYRaw,limit frames,"stick flick test: left stick up/down crosses limit (-1..1) within frames; raw axis (Key_TestFlick 0x89200 on the stick history, not vibration)",0x94770,0x893D0,ff,int,9,sure
+1547,Pad_FlickRightXRaw,limit frames,"stick flick test: right stick left/right crosses limit (-1..1) within frames; raw axis (Key_TestFlick 0x89200 on the stick history, not vibration)",0x947A0,0x893F0,ff,int,0,sure
+1548,Pad_FlickRightYRaw,limit frames,"stick flick test: right stick up/down crosses limit (-1..1) within frames; raw axis (Key_TestFlick 0x89200 on the stick history, not vibration)",0x947D0,0x89410,ff,int,0,sure
 1549,,,,0x94800,0x9A5C0,ifff,int,0,
 1550,,,,0x94840,0x9A5E0,ifff,int,0,
 1551,,,,0x94880,0x9A600,ifff,int,0,
@@ -1729,11 +1729,11 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1725,AI_LockReset,,"AI's character lock-on cancel and reset (0x48180, 0x48300)",0x95FF0,0x82080,,,8,likely
 1726,Char_LockReset,id,lock-on cancel and reset for character id,0x96000,0x820B0,i,,8,likely
 1727,AI_LookAtObj,id,the AI's character looks at object id,0x96020,0x81E50,i,,177,likely
-1728,AI_GrabTarget,,"AI's character grabs its target (0x4D900, char+0x5AEC..)",0x96040,0x81E80,,,10,maybe
+1728,AI_LookAtTarget2,,"AI's character looks at its target (forced look, 0x4D900, char+0x5AEC..)",0x96040,0x81E80,,,10,likely
 1729,AI_LookAtTarget,,AI's character looks at its target (look mode 3),0x96050,0x81EB0,,,270,likely
 1730,,,,0x96060,0x81F80,i,,0,
-1731,AI_GrabChar,id,AI's character grabs object id (0x4D5A0) unless +0x16C = 1,0x96080,0x81D80,i,,1,maybe
-1732,AI_GrabRelease,,AI's character releases its grab (0x4D610),0x960A0,0x81DC0,,,1,maybe
+1731,AI_LookAtChar,id,"AI's character looks at object id (forced look, 0x4D5A0) unless +0x16C = 1",0x96080,0x81D80,i,,1,likely
+1732,AI_LookStop2,,ends the forced look of the AI's character (0x4D610),0x960A0,0x81DC0,,,1,likely
 1733,,,,0x960B0,0x81DF0,i,,0,
 1734,AI_LookAtPoint,slot,the AI's character looks at point slot n,0x960D0,0x81EE0,i,,121,likely
 1735,,,,0x960F0,0x81F40,ii,,0,
@@ -1750,7 +1750,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1746,Obj_GetKind,id,"kind of object id (0x3D480), -1 if none",0x96220,0xAC380,i,int,73,maybe
 1747,,,,0x96240,0xAC3A0,,int,0,
 1748,,,,0x96250,0xAC3B0,i,int,0,
-1749,Hero_Dist140,,float +0x140 of Derrick's object (0x3D610),0x96270,0x83430,,float,31,maybe
+1749,Hero_PadIdleTime,,seconds without pad input from Derrick (0x3D610),0x96270,0x83430,,float,31,likely
 1750,Char_Get4F88,,char+0x4F88 (word),0x96280,0x9D260,,int,2,maybe
 1751,Char_Get4F94Deg,,char+0x4F94 angle in degrees,0x96290,0x9D290,,float,2,maybe
 1752,,,,0x962A0,0x9D2B0,,float,0,
@@ -1763,7 +1763,7 @@ index,name,args,note,wrapper,calls,argtypes,returns,uses,confidence
 1759,AI_Get750,,AI brain +0x750 (word),0x96360,0xAD780,,int,23,maybe
 1760,AI_MoveSpeedLevel,,"AI mover (brain+0x5D0) +6 (speed level, see AI_SetSpeedLevel)",0x96370,0xAD670,,int,2,likely
 1761,,,,0x96380,0x87D40,,int,0,
-1762,Pad_Setting1,,pad pool value (0x54810),0x96390,0x87D50,,int,5,maybe
+1762,Option_StickLayout,,stick layout option (0x54810),0x96390,0x87D50,,int,5,likely
 1763,,,,0x963A0,0x87D60,,int,0,
 1764,Option_LookSpeed,,"pad setting +2 (0x20870, default 2); hero scales look speed by it (look sensitivity)",0x963B0,0x87D70,,int,40,maybe
 1765,Height_To2,id,same as #836,0x963C0,0x7D5D0,i,float,106,sure
