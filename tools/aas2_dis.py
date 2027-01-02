@@ -40,12 +40,13 @@ REL_JUMPS = {'BRA', 'BRAC', 'BRZ', 'BRZC', 'BRNZ', 'BRNZC'}
 # CAL operand < 0x30: a built-in operation on the stack (switch in the CAL handler 0xAB030). With a = second from
 # the top and b = the top: integer ops write I0 = a op b, float ops (f...) write F0. 'set' stores b into the
 # variable whose number is a (pushed with PSHID), 'preinc'..'postdec' change the variable numbered b.
+# Compares read from the handlers (table 0x24D580): 7 setg 0xAA6F0, 8 setge, 9 setl, 10 setle; 40-43 the same for floats.
 CAL_OPS = {
-    0: 'nop', 1: 'add', 2: 'sub', 3: 'mul', 4: 'div', 5: 'neg', 6: 'eq', 7: 'lt', 8: 'le', 9: 'gt', 10: 'ge',
+    0: 'nop', 1: 'add', 2: 'sub', 3: 'mul', 4: 'div', 5: 'neg', 6: 'eq', 7: 'gt', 8: 'ge', 9: 'lt', 10: 'le',
     11: 'ne', 12: 'set', 13: 'preinc', 14: 'postinc', 15: 'predec', 16: 'postdec', 17: 'mod', 18: 'and',
     19: 'or', 20: 'xor', 21: 'shl', 22: 'shr', 23: 'not', 24: 'lnot', 25: 'land', 26: 'lor', 27: 'ftoi',
     28: 'itof', 29: 'fadd', 30: 'fsub', 31: 'fmul', 32: 'fdiv', 33: 'fneg', 34: 'fset', 35: 'fpreinc',
-    36: 'fpostinc', 37: 'fpredec', 38: 'fpostdec', 39: 'feq', 40: 'flt', 41: 'fle', 42: 'fgt', 43: 'fge',
+    36: 'fpostinc', 37: 'fpredec', 38: 'fpostdec', 39: 'feq', 40: 'fgt', 41: 'fge', 42: 'flt', 43: 'fle',
     44: 'fne', 45: 'fland', 46: 'flor', 47: 'flnot',
 }
 BINOPS = {'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'mod': '%', 'eq': '==', 'lt': '<', 'le': '<=',

@@ -746,9 +746,9 @@ address,name,system,confidence,evidence
 0x81C70,Script_AIHasItem,script,likely,game command AI_HasItem (#1195): 1 if the AI's character has item id (0x3CA70 -> 0x52060)
 0x81C90,Script_ObjHasItem,script,likely,game command Obj_HasItem (#1196): 1 if object id has item (0x3CA70)
 0x81CE0,Script_AICharValue611,script,maybe,game command AI_CharValue611 (#611): AI's character value i
-0x81D80,Script_AILookAtChar,script,likely,game command AI_GrabChar (#1731): AI's character looks at object id (0x4D5A0); was Script_AIGrabChar
-0x81DC0,Script_AILookStop,script,likely,game command AI_GrabRelease (#1732): ends the forced look (0x4D610); was Script_AIGrabRelease
-0x81E80,Script_AILookAtTarget,script,likely,game command AI_GrabTarget (#1728): AI's character looks at its target (ForcedLook_AtObject 0x4D900); was Script_AIGrabTarget
+0x81D80,Script_AILookAtChar,script,likely,game command AI_LookAtChar (#1731): AI's character looks at object id (0x4D5A0); was Script_AIGrabChar
+0x81DC0,Script_AILookStop,script,likely,game command AI_LookStop2 (#1732): ends the forced look (0x4D610); was Script_AIGrabRelease
+0x81E80,Script_AILookAtTarget,script,likely,game command AI_LookAtTarget2 (#1728): AI's character looks at its target (ForcedLook_AtObject 0x4D900); was Script_AIGrabTarget
 0x82000,Script_AISetCharValue5B00,script,maybe,game command AI_SetCharValue5B00 (#1739): AI's character +0x5B00 (0x4DAC0)
 0x82020,Script_AISetCharSpeed5B04,script,maybe,game command AI_SetCharSpeed5B04 (#1740): AI's character +0x5B04 (0x4DAD0)
 0x82080,Script_AILockReset,script,likely,"game command AI_LockReset (#1725): AI's character lock-on cancel and reset (0x48180, 0x48300)"
@@ -771,9 +771,9 @@ address,name,system,confidence,evidence
 0x82590,Script_HeroHitColor,script,maybe,game command Hero_HitColor (#929): Derrick's hit block (char+0x6030) values +0xC/+0xE (0x624C0)
 0x825C0,Script_GameValue13530,script,maybe,game command Game_Value13530 (#930): 0x13530() (debug 'Boke LV...')
 0x82610,Script_GameSetFlag146F0,script,maybe,game command Game_SetFlag146F0 (#804): 0x146F0(n)
-0x82620,Script_HeroCamShakeRotation,script,likely,game command Hero_LookSetParams (#918): rotation shake on Derrick's view (0x5D7D0); was Script_HeroLookSetParams
-0x826B0,Script_HeroCamShakeRotationStop,script,likely,game command Hero_LookCmd5D850 (#919): stops the rotation shake (0x5D850); was Script_HeroLookCmd5D850
-0x82820,Script_HeroCamShakeZoomStop,script,likely,game command Hero_LookCmd5D9B0 (#921): stops the zoom kick (0x5D9B0); was Script_HeroLookCmd5D9B0
+0x82620,Script_HeroCamShakeRotation,script,likely,game command Hero_CamShakeRotation (#918): rotation shake on Derrick's view (0x5D7D0); was Script_HeroLookSetParams
+0x826B0,Script_HeroCamShakeRotationStop,script,likely,game command Hero_CamShakeRotationStop (#919): stops the rotation shake (0x5D850); was Script_HeroLookCmd5D850
+0x82820,Script_HeroCamShakeZoomStop,script,likely,game command Hero_CamShakeZoomStop (#921): stops the zoom kick (0x5D9B0); was Script_HeroLookCmd5D9B0
 0x82880,Script_HeroRumbleSet,script,maybe,game command Hero_RumbleSet (#1737): Derrick's pad rumble preset n (0x157020)
 0x828B0,Script_HeroRumbleSet2,script,maybe,game command Hero_RumbleSet2 (#1744): Derrick's pad rumble preset n (0x157060)
 0x828E0,Script_AISetOutfit,script,sure,game command AI_SetOutfit (#808): outfit n on the AI's character (Outfit_Set 0x4CC30)
@@ -808,9 +808,9 @@ address,name,system,confidence,evidence
 0x83360,Script_AISetObjFlag1C8,script,maybe,game command AI_SetObjFlag1C8 (#1463): AI's object +0x1C8 unless dead (0x3C340)
 0x833A0,Script_AISetObjTimer1C0,script,maybe,game command AI_SetObjTimer1C0 (#1515): AI's object +0x1C0 = frames unless dead (0x3C390)
 0x833C0,Script_ObjSetTimer1C0,script,maybe,game command Obj_SetTimer1C0 (#1516): object id +0x1C0 = frames (0x3C390)
-0x83400,Script_HeroMaskButtons,script,likely,game command Hero_SetObjFlags140 (#1473): hides buttons from Derrick (Obj_MaskButtons 0x3D5B0); was Script_HeroSetObjFlags140
-0x83420,Script_HeroClearButtonMask,script,likely,game command Hero_ClearObjFlags140 (#1474): shows the hidden buttons again (0x3D5E0); was Script_HeroClearObjFlags140
-0x83430,Script_HeroPadIdleTime,script,likely,game command Hero_Dist140 (#1749): seconds without pad input (0x3D610); was Script_HeroDist140
+0x83400,Script_HeroMaskButtons,script,likely,game command Hero_MaskButtons (#1473): hides buttons from Derrick (Obj_MaskButtons 0x3D5B0); was Script_HeroSetObjFlags140
+0x83420,Script_HeroClearButtonMask,script,likely,game command Hero_ClearButtonMask (#1474): shows the hidden buttons again (0x3D5E0); was Script_HeroClearObjFlags140
+0x83430,Script_HeroPadIdleTime,script,likely,game command Hero_PadIdleTime (#1749): seconds without pad input (0x3D610); was Script_HeroDist140
 0x83450,Script_MotionSetCmdAI,script,maybe,"game command MotionSet_CmdAI (#1623): AI's character motion set command n (1..3, 0x4BC50)"
 0x834A0,Script_MotionSetStateAI,script,maybe,game command MotionSet_StateAI (#1625): AI's character motion set state (0x4BCB0)
 0x83510,Script_HeroIsHolding,script,likely,"game command Hero_IsHolding (#1786, #1793): 1 if Derrick holds an object (char+0x54F4)"
@@ -833,10 +833,10 @@ address,name,system,confidence,evidence
 0x83B00,Script_AIRandomEvent,script,maybe,game command AI_RandomEvent (#1205): AI brain +0x3E4 slot (0..9) random timer (0x6B6E0)
 0x87C20,Script_Atan2Deg,script,sure,"game command Atan2Deg (#1613): atan2(y, x) in degrees"
 0x87CA0,Script_InAngleRange,script,likely,game command InAngleRange (#3): 1 if an angle (deg) is between min and max (wraps at 360)
-0x87D50,Script_OptionStickLayout,script,likely,game command Pad_Setting1 (#1762): stick layout option (0x54810 -> Option_GetStickLayout); was Script_PadSetting1
+0x87D50,Script_OptionStickLayout,script,likely,game command Option_StickLayout (#1762): stick layout option (0x54810 -> Option_GetStickLayout); was Script_PadSetting1
 0x87D70,Script_OptionLookSpeed,script,maybe,"game command Option_LookSpeed (#1764): pad setting +2 (0x20870, default 2); hero scales look speed by it (look sensitivity)"
 0x88540,Script_PadStickAngleR3,script,maybe,game command Pad_StickAngleR3 (#252): right-stick angle (0x545E0 + 0x87AA0)
-0x88620,Script_PadStickTiltLeft,script,sure,game command Pad_StickTiltR2 (#249): tilt of axes 2 and 3 = LEFT stick after the stick layout swap (Key_GetAxis + Stick_Tilt); was Script_PadStickTiltR2
+0x88620,Script_PadStickTiltLeft,script,sure,game command Pad_StickTiltLeft (#249): tilt of axes 2 and 3 = LEFT stick after the stick layout swap (Key_GetAxis + Stick_Tilt); was Script_PadStickTiltR2
 0x88CA0,Script_PadStickTiltRaw,script,likely,game command Pad_StickTiltRaw (#1535): stick tilt from the raw axes (0x544B0 + 0x87A20 dead zone 0.3)
 0x89020,Script_PadAxis0,script,likely,"game command Pad_Axis0 (#1559): raw stick axis 0 of the active pad (pad pool 0x2A9BA8, index 0x244C1C) x 0.0045, clamped -1..1"
 0x89070,Script_PadAxis1,script,likely,"game command Pad_Axis1 (#1560): raw stick axis 1 of the active pad x 0.0045, clamped -1..1"
@@ -877,7 +877,7 @@ address,name,system,confidence,evidence
 0x97670,Script_CharSetFlag1C40,script,maybe,game command Char_SetFlag1C_40 (#1766): sets/clears flag 0x40 in char +0x1C/+0x1E
 0x978E0,Script_LifeSetLevelMax,script,sure,game command Life_SetLevelMax (#526): sets the life level (Life_SetLevel 0x48E10) and recomputes max life (Life_InitMax 0x48B40)
 0x97950,Script_CharLifeLock,script,likely,"game command Char_LifeLock (#1579): life lock on this character (0x48AA0 / 0x48A80 / 0x48A90, like AI_LifeLock)"
-0x979F0,Script_CamShakeRotation,script,likely,game command Look_SetParams2 (#623): rotation shake for this character (CamShake_StartRotation 0x5D7D0); was Script_LookSetParams2
+0x979F0,Script_CamShakeRotation,script,likely,game command CamShake_Rotation2 (#623): rotation shake for this character (CamShake_StartRotation 0x5D7D0); was Script_LookSetParams2
 0x97DB0,Script_CharSet5AE8,script,maybe,game command Char_Set5AE8 (#284): char+0x5AE8 = f (0 if <= 0)
 0x97F00,Script_CharHeadLookAt,script,maybe,"game command Char_HeadLookAt (#620): head looks at a point (char+0x7950, 0x5DDD0)"
 0x97F60,Script_CharSetHeadTurn,script,maybe,"game command Char_SetHeadTurn (#622): head/neck turn (char+0x7950, 0x5DE30)"
@@ -897,7 +897,7 @@ address,name,system,confidence,evidence
 0x986D0,Script_CharSet34C,script,maybe,game command Char_Set34C (#490): char+0x34C = f
 0x98790,Script_CharSet328,script,maybe,game command Char_Set328 (#57): char+0x328 = f
 0x987A0,Script_MoveSetSpeed2DC,script,maybe,game command Move_SetSpeed2DC (#58): mover (char+0x2DC) first value = f
-0x987B0,Script_MoveSetDir,script,likely,game command Move_SetDir (#59): mover (char+0x2DC) +0xA0 = direction as 16-bit angle; fed from Pad_StickAngle
+0x987B0,Script_MoveSetDir,script,likely,game command Move_SetDir (#59): mover (char+0x2DC) +0xA0 = direction as 16-bit angle; fed from Pad_MoveAngle
 0x987E0,Script_MoveSetAccel,script,maybe,game command Move_SetAccel (#60): mover +0x98 = v (sign forced); 0.15 / 0.618 next to Move_SetSpeedAbs
 0x98820,Script_MoveSetDecel,script,maybe,game command Move_SetDecel (#62): mover +0x9C = v (sign forced); 0 / 1e7
 0x989E0,Script_CharSet499A,script,maybe,game command Char_Set499A (#96): char+0x499A = v (word)
@@ -914,16 +914,16 @@ address,name,system,confidence,evidence
 0x991D0,Script_MotionBlendReset,script,maybe,game command Motion_BlendReset (#1211): blend controller (char+0xD50) reset (0x852E0; pistol shot debug)
 0x992A0,Script_CharGet4936,script,maybe,game command Char_Get4936 (#1008): char+0x4936 (word)
 0x993D0,Script_CharSet4954,script,maybe,game command Char_Set4954 (#756): char+0x4954 value (0x841D0)
-0x99430,Script_LookSetBlendFrames,script,likely,"game command Look_SetPitchSpeed (#1219): length of the view blend (0x5D430), not a speed; was Script_LookSetPitchSpeed"
-0x99450,Script_LookCancelBlend,script,likely,game command Look_Reset1220 (#1220): stops the view blend (0x5D470); was Script_LookReset1220
+0x99430,Script_LookSetBlendFrames,script,likely,"game command Look_SetBlendFrames (#1219): length of the view blend (0x5D430), not a speed; was Script_LookSetPitchSpeed"
+0x99450,Script_LookCancelBlend,script,likely,game command Look_CancelBlend (#1220): stops the view blend (0x5D470); was Script_LookReset1220
 0x99490,Script_LookGetEyePitch,script,maybe,game command Look_GetEyePitch (#285): look controller (char+0x3A0) +0x14 as degrees (debug 'EyePitch')
 0x994B0,Script_LookGetPitchB,script,maybe,game command Look_GetPitchB (#286): look controller (char+0x3A0) +0x18 as degrees (debug 'NPC Pitch Reset')
 0x994D0,Script_LookSetPitch,script,likely,game command Look_SetPitch (#79): look controller (char+0x3A0) pitch (0x5D500; debug 'NPC Pitch Reset')
 0x99500,Script_LookSetPitchB,script,maybe,game command Look_SetPitchB (#287): look controller (char+0x3A0) +0x18 (0x5D520)
 0x99610,Script_LookSet100,script,maybe,game command Look_Set100 (#294): look controller (char+0x3A0) +0x100
 0x99640,Script_LookSet104,script,maybe,game command Look_Set104 (#295): look controller (char+0x3A0) +0x104
-0x996A0,Script_LookSetPitchMin,script,likely,game command Look_SetYawMin (#297): look controller +0x108 is the pitch limit in Look_Update; was Script_LookSetYawMin
-0x996D0,Script_LookSetPitchMax,script,likely,game command Look_SetYawMax (#298): look controller +0x10C is the pitch limit in Look_Update; was Script_LookSetYawMax
+0x996A0,Script_LookSetPitchMin,script,likely,game command Look_SetPitchMin (#297): look controller +0x108 is the pitch limit in Look_Update; was Script_LookSetYawMin
+0x996D0,Script_LookSetPitchMax,script,likely,game command Look_SetPitchMax (#298): look controller +0x10C is the pitch limit in Look_Update; was Script_LookSetYawMax
 0x997B0,Script_LookGetEyeYaw,script,likely,game command Look_GetEyeYaw (#299): look controller (char+0x3A0) +0x24 as degrees (debug 'EyeYaw')
 0x99810,Script_LookSetYaw,script,maybe,game command Look_SetYaw (#301): look controller (char+0x3A0) yaw (0x5D570)
 0x99840,Script_LookSetYaw28,script,maybe,game command Look_SetYaw28 (#302): look controller (char+0x3A0) +0x28
@@ -1436,7 +1436,7 @@ address,name,system,confidence,evidence
 0x5D610,Look_GetPitchExcess,camera,sure,"pitch outside -3..+8 degrees, else 0; used by 0x57CB0"
 0x5D660,Look_GetYawExcess,camera,likely,yaw outside the +-10 degree dead band
 0x5D790,Look_StopPitch,camera,sure,"pitch speed and acceleration = 0, friction = 0x7FFF (script Look_Cmd80 #80)"
-0x5D7D0,CamShake_StartRotation,camera,sure,"fills a free cam_ctrl slot: duration, sweeps, phases, left/right and up/down size from/to (script Look_SetParams)"
+0x5D7D0,CamShake_StartRotation,camera,sure,"fills a free cam_ctrl slot: duration, sweeps, phases, left/right and up/down size from/to (script CamShake_Rotation)"
 0x5D850,CamShake_StopRotation,camera,sure,stops rotation shakes
 0x5D890,CamShake_StartPosition,camera,sure,fills a free cam_ctrl slot with a position shake
 0x5D910,CamShake_StopPosition,camera,sure,stops position shakes
@@ -1464,10 +1464,10 @@ address,name,system,confidence,evidence
 0x87D80,Script_PadHeld,script,sure,game command Pad_Held (#5): Key_Held on the current slot
 0x87DA0,Script_PadPressed,script,sure,game command Pad_Pressed (#6): Key_Pressed on the current slot
 0x87DC0,Script_PadReleased,script,sure,game command Pad_Released (#7): Key_Released on the current slot
-0x889F0,Script_PadLookAxisY,script,sure,"game command Pad_TriggerL (#262): NOT a trigger; axis 1 = right stick up/down, -1..1 (Key_GetAxis); the hero script picks the up/down look speed from it"
-0x891A0,Script_PadMoveTilt,script,sure,game command Pad_StickTilt (#12): tilt of axes 0 and 3 (strafe and forward) with the lock-on swap
-0x891B0,Script_PadMoveAngle,script,sure,game command Pad_StickAngle (#13): direction of axes 0 and 3 (strafe and forward); the hero script feeds it to Move_SetDir
-0x891E0,Script_PadTurnAxis,script,sure,"game command Pad_StickAxis2 (#14): axis 2 = left stick left/right with the lock-on swap, -1..1; the hero script turns with it"
+0x889F0,Script_PadLookAxisY,script,sure,"game command Pad_LookAxisY (#262): NOT a trigger; axis 1 = right stick up/down, -1..1 (Key_GetAxis); the hero script picks the up/down look speed from it"
+0x891A0,Script_PadMoveTilt,script,sure,game command Pad_MoveTilt (#12): tilt of axes 0 and 3 (strafe and forward) with the lock-on swap
+0x891B0,Script_PadMoveAngle,script,sure,game command Pad_MoveAngle (#13): direction of axes 0 and 3 (strafe and forward); the hero script feeds it to Move_SetDir
+0x891E0,Script_PadTurnAxis,script,sure,"game command Pad_TurnAxis (#14): axis 2 = left stick left/right with the lock-on swap, -1..1; the hero script turns with it"
 0x89200,Key_TestFlick,input,sure,"shared body of the stick flick commands: limit -1..1 x 220, time 8..240; mode 0 lock-on swap, 1 layout swap, 2 raw; the sign picks up or down"
 0x89330,Script_PadFlickLeftX,script,sure,"game command #1506: stick flick test on axis 2 with the stick layout swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
 0x89350,Script_PadFlickLeftY,script,sure,"game command #1507: stick flick test on axis 3 with the stick layout swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"

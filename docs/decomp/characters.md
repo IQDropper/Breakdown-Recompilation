@@ -78,7 +78,7 @@ functions that were read; the counts come from a scan of the recompiled C for ea
 | +0x174 | s32 | extra id given to Char_Alloc (-1 = none) | Char_Alloc | |
 | +0x178 | struct | motion-script runner (0x5EBD0 / 0x5EC40) | Char_Init | Char_Cleanup |
 | +0x2DC | struct | movement controller (0x6DEE0) | Char_Init | Char_ResetMotion |
-| +0x3A0 | struct | animation / motion set (0x5C440) | Char_Init | Char_ResetMotion |
+| +0x3A0 | struct | look controller: eye matrix, look angles, view blend (`Look_Init` 0x5C440; fields in `camera_input.md`) | Char_Init | Char_ResetMotion |
 | +0x4D0 | struct | skeleton and model parts for the roster entry (0x595D0) | Char_Init | |
 | +0x12B0/+0x12B4 | ptr | bone matrix arrays (0x40 per bone) | | 0x4ABB0..0x4AD20, Char_HairUpdate |
 | +0x49B4..+0x49BC | | per-class floats (class 0 / 3 / 4 values) | Char_Init | |

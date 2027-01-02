@@ -202,18 +202,18 @@ strips. The reader also handles lists, fans and quads.
 - A skinned vertex (format bit 0x08) has 4 weights and 4 indices; index `i` means `bone list[i]` of its part,
   and the bone list holds **joint numbers**: joint `j` = body track `j + 1` (joint 0 = hips).
 - **Joints 22 and 23** in body models (Alex, T'Lan, soldiers) sit at the left and right wrist: the arm skin blends
-  from the forearm (joint 7 / 11) to 100 % joint 22 / 23 at the wrist. In the animations joint 22 is the unused
-  `extra` track, so the game must put the hand matrices there. The exporter maps 22 → `hand_L`, 23 → `hand_R`
-  (seen in the data, not traced in code). Without it T'Lan's wrist bands stay behind in the rest pose.
-- **Hand models** (`..._hand_l_skin`, `..._hand_r_skin`) have their own joint list: an arm joint or two,
-  the palm, 15 finger joints (the hand rig `INITIAL_HAND_*`, 5 fingers × 3), and a forearm joint. The numbering
-  shifts by character (Derrick: palm = 2, fingers 3–17, forearm 18, upper arm 0; Alex: palm = 1, fingers 2–16,
-  forearm 17). The exporter puts each joint on upper arm / forearm / hand by where its vertices sit along the arm.
-- **Hair** (`..._hair_...`) and **Alex's head** (`obj_navi_head_skin`, joints up to 28 = a face rig,
-  `INITIAL_HEAD_NAVI`) use their own rigs; the exporter fixes them to the head bone.
+  from the forearm (joint 7 / 11) to 100 % joint 22 / 23 at the wrist. They are the **forearm twist**: computed by
+  the game (`0x643B0`) as the forearm plus half of the hand's roll, not stored in the animation. The exporter adds
+  them as `forearm_L_twist` / `forearm_R_twist` when a hand model is in the scene; a body exported without hands
+  still maps 22 / 23 to the hands.
+- **Hand models** (`..._hand_l_skin`, `..._hand_r_skin`), **heads with a face rig** (`obj_navi_head_skin` and others)
+  and **hair** (Alex, Rita, Solus) have their own joint lists: 15 finger joints per hand, 26 face joints, 10-17 hair
+  joints. The exporter writes them as real joints (`--no-rigs` fixes them to the head or hand, as before). Joint
+  numbers and the game data behind them: `skeleton_animation.md`, "Small rigs".
 - Derrick's own head is part of his body model and uses body joints 2, 3, 4, 5, 9.
-- Which body size (INITIAL_TRANS A1 / A2 / CHILD) a character uses is set at run time. A1 fits Derrick, Alex,
-  T'Lan and the soldiers best (vertices closest to their bones), so the exporter uses A1 by default (`--trans`).
+- Which body size (INITIAL_TRANS A1 / A2 / CHILD) a character uses comes from the character table (`0x248FE0`, see
+  `skeleton_animation.md`): A1 for Derrick and most men, A2 for Alex, Rita and other women, CHILD for children. The
+  exporter uses the size that goes with the head, hands or hair in the scene, A1 for a body alone, or `--trans`.
 
 ## Units and axes
 
@@ -258,9 +258,9 @@ Character = several models: Derrick 8 (body) + 5 (hair) + 6 / 7 (arms and hands)
 - Collision (`HD51`): decoded, see `collision.md`; open there: query flags, material meanings, tree split rule.
 - ~~Exact use of LOD slot 7 (and 6); the two distance limits~~: done, see "What each slot is for". Still open: what
   the water pass draws with slot 6; seeing slot 7 in play with the "Object Low Hit Disp" switch (F7 menu).
-- Hair, face and finger rigs: exported fixed to the head / hand, not as their own bones.
-- Where objects and scenery pieces are placed (the `.evd` event files); scenery vertices are already in area
-  space, objects export at their own origin.
+- Hand poses and face clips: how they drive the finger and face joints is known, but they are not exported yet.
+- ~~Where objects and scenery pieces are placed~~: done, see `level_objects.md` (`tools/area_gltf.py`). A single object
+  exported with `model_gltf.py` is still at its own origin.
 - Layer operations (bits 12–15) and the sampler bits (wrap / clamp, filters) in detail; shade modes in detail.
 - The 3 normal-LOD texture ids not found on the disc.
 

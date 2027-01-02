@@ -112,10 +112,11 @@ Persistent values live outside the VM and are reached by game commands:
 
 The compiler uses 46 of the 65 (the long absolute jumps are never used; branches are relative).
 
-**Built-in ops (CAL 0x00-0x2F)**, on a = second from top, b = top: 1 add, 2 sub, 3 mul, 4 div, 5 neg, 6 eq, 7 lt,
-8 le, 9 gt, 10 ge, 11 ne, 12 set (variable a = b), 13-16 ++/-- (pre/post), 17 mod, 18 and, 19 or, 20 xor, 21 shl,
+**Built-in ops (CAL 0x00-0x2F)**, on a = second from top, b = top: 1 add, 2 sub, 3 mul, 4 div, 5 neg, 6 eq, 7 gt,
+8 ge, 9 lt, 10 le, 11 ne, 12 set (variable a = b), 13-16 ++/-- (pre/post), 17 mod, 18 and, 19 or, 20 xor, 21 shl,
 22 shr, 23 not, 24 logical not, 25 &&, 26 ||, 27 float->int, 28 int->float, 29-47 the same for floats (fadd ...
-flnot). Integer results go to I0, float results to F0.
+flnot; 40 fgt, 41 fge, 42 flt, 43 fle). The compares are read from the handlers (table 0x24D580: 7 = `setg` at
+0xAA6F0, 9 = `setl` at 0xAA750). Integer results go to I0, float results to F0.
 
 **Typical code** (from `SudeTachiAttack1`): `damage = 8 * CharVar(43) / 10`:
 ```
@@ -173,7 +174,7 @@ button layout (16-byte rows at 0x241958, picked by bits 5-7 of a saved option wo
 The attack buttons are on the triggers in 4 of the 5 layouts; layout 3 moves them to B (Attack 1) and A (Attack 2).
 
 **Default layout: 0 (P4.6e).** The option word is `[[0x29F6D8]+0x58] + 0xC + port x 4` (bits 3-4 = stick row from
-0x241944, bits 5-7 = button layout, bit 10 = a flag); `Pad_CopyLayout` (0x22A10) copies both rows. The only setter is
+0x241944, bits 5-7 = button layout, bit 10 = a flag); `Pad_SetLayout` (0x22A10) copies both rows. The only setter is
 `Options_SetButtonLayout(port, layout)` (0x20A30, 0..7). `Options_ResetControls(port)` (0x111010) always calls it
 with layout **0** and is run from the new-profile and "default" paths (0x206E7, 0x216FB, 0x118F3C, 0x123262); the
 menus (0x11A0BB, 0x124BDF) pass the player's choice. So a fresh save uses layout 0: right trigger = Attack 1, left
@@ -308,8 +309,8 @@ What came out of it:
 - **Lock-on** (char+0x4F54): `Lock_HasTarget` #185 (was `Char_HasLight`), `Lock_Start` #182, `Lock_Cancel` #184,
   `Lock_GetTargetId` #410; debug strings 'LockOnF', 'lock cansel'.
 - **Captions / voice** (char+0x4F98): `Caption_Play` #532, `Caption_PlayData` #1797, `Caption_StopChar` #1128.
-- **Pad**: raw axes `Pad_Axis0/1` #1559 / #1560; vibration `Pad_Vibrate*` #1498-#1500, #1545, #1546 (strength -1..1,
-  8..240 frames); `Option_LookSpeed` #1764 is a pad setting the hero uses to scale look speed.
+- **Pad**: raw axes `Pad_Axis0/1` #1559 / #1560; stick flicks `Pad_Flick*(limit, frames)`
+  #1498-#1509, #1545-#1548 ("did the stick just cross this limit?", not vibration); `Option_LookSpeed` #1764 is a pad setting the hero uses to scale look speed.
 - **Screen and sound**: `Fade_In` #925, `Fade_Out2` #1517, `Fade_OutColor` #1518, `Volume_FadeIn/Out` #1770 / #1771
   ('MASTER_VOL' task), `Movie_Play(name)` #1254 ('ED_01', 'alex_death'...), `Stream_PlayName` #932.
 - **Slow motion**: `Hero_SlowMotion(scale, recover, frames)` #1754 sets the game time scale for Derrick's hits.
