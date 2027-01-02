@@ -1,10 +1,11 @@
 """model_gltf.py - export Breakdown models to glTF 2.0 (.gltf + .bin + PNG textures next to it), for Blender.
 
   python tools/model_gltf.py <romdata> <id[,id...]> out.gltf [--pak PATH] [--lod N] [--anim ID] [--rest]
-                             [--trans 1101] [--rot 1100] [--fps 60] [--attach ID:TRACK,...]
+                             [--trans 1101] [--rot 1100] [--fps 60] [--attach ID:TRACK,...] [--no-rigs]
   python tools/model_gltf.py <romdata> --area hon_under_A out.gltf [--lod N] [--collision | --collision-only]
 
   Derrick:             python tools/model_gltf.py game_files/romdata 8 %TEMP%/derrick/derrick.gltf
+  Derrick with hands:  python tools/model_gltf.py game_files/romdata 8,5,6,7 %TEMP%/derrick/hands.gltf
   Derrick + rider kick python tools/model_gltf.py game_files/romdata 8 %TEMP%/derrick/kick.gltf --anim 1794
   Alex (body, head, hair, eyelashes):
                        python tools/model_gltf.py game_files/romdata 9,14,11,15 %TEMP%/alex/alex.gltf
@@ -25,12 +26,15 @@ What comes out (layout: docs/formats/nud.md):
     so an upscaled/replaced texture pack lines up by name.
   * materials: blend -> alphaMode BLEND, alpha test -> MASK, no culling -> doubleSided; the raw game values are
     kept in the material's "extras".
-  * models with their own small rig (hair, Alex's face) are fixed whole to the head bone (names with hair /
-    _head / matsuge); --attach 14:5 overrides. Hand models (_hand_l / _hand_r: arm pieces + palm + 15 finger
-    joints) have each joint put on upper arm / forearm / hand by position; fingers stay in the rest pose.
-    The hair, face and finger rigs themselves are not exported yet.
+  * finger, face and moving-hair rigs come out as real joints hanging on the hand / head (see class Rig and
+    docs/formats/skeleton_animation.md, "Small rigs"): fingers (hand models), 26 face joints (heads, eyelashes),
+    hair strands (Alex, Rita, Solus), plus the forearm twist joint. --no-rigs gives the old output: hair and
+    faces fixed whole to the head bone, each hand joint put on upper arm / forearm / hand by position.
+  * other head / hair models are fixed whole to the head bone; --attach 14:5 fixes any model to one track.
   * skinned models get the skeleton (rest offsets from INITIAL_TRANS 1101, rest turns from INITIAL_ROT 1100,
-    see docs/formats/skeleton_animation.md); --anim adds one animation.
+    see docs/formats/skeleton_animation.md); --anim adds one animation (fingers, face and
+    hair stay at rest). Without --trans, a scene with a small rig
+    uses the body size the game pairs with it (1101 adult A1, 1102 adult A2, 4960 child).
   * --collision adds the hit data (HD51, docs/formats/collision.md) as separate meshes named '<model> [hit]':
     semi-transparent, both sides, coloured by triangle type (solid = orange, type 2 = blue, 3 = green, 1 / 4 =
     purple, 15 = grey) and drawn on top of nothing else, so it can be checked against the scenery in any glTF
@@ -44,6 +48,7 @@ Game files are read in place; output is game art: keep it out of git (write unde
 import json
 import math
 import os
+import re
 import struct
 import sys
 
@@ -242,8 +247,131 @@ class Skeleton:
         return self.joint_to_track.get(joint, 1)
 
 
-def add_skeleton(gl, sk, anim=None, fps=60.0):
-    """nodes 0.. for the tracks, a skin; returns (skin index, root node list)."""
+# ---- small rigs: fingers, face, hair ---------------------------------------------------------------------------
+# Which INITIAL_* data belongs to which model: the game's character table (0x248FE0 in default.xbe; 68 entries, each
+# with model lists for body, head, left and right hand, each with its rest data). Models not listed here use set A1.
+#       body trans, face, left hand (rot, trans), right hand (rot, trans)
+RIG_SETS = {'A1': (1101, 1188, (1093, 1094), (1096, 1097)),
+            'A2': (1102, 1099, (1093, 1095), (1096, 1098)),
+            'CHILD': (4960, 4965, (1093, 4961), (1096, 4959))}
+RIG_SET_OF = dict.fromkeys((12, 13, 14, 15, 1202, 1208, 1211, 1213, 2649, 2650, 2652, 2853, 2855, 2857, 2858, 3161,
+                            3190, 3195, 3413, 3414, 3491, 3492, 3493), 'A2')
+RIG_SET_OF.update(dict.fromkeys((2591, 2595, 2599, 2600, 2603, 2605, 2607), 'CHILD'))
+# hair with strands (0x4C510): name -> (rot, trans, rig set of the character)
+HAIR_RIGS = {'navi_hair': (1771, 1767, 'A2'), 'rita_hair': (6376, 6375, 'A2'), 'banz_hair': (6554, 6553, 'A1')}
+FACE_BONES = 26
+# our names, from where the joints sit (L = the character's left); the game has none
+FACE_NAMES = ('brow_in_L brow_in_R brow_out_L brow_out_R nose_L nose_R lid_up_L lid_up_R eye_L eye_R lid_low_L '
+              'lid_low_R cheek_L cheek_R jowl_L jowl_R lip_up lip_up_L lip_up_R mouth_L mouth_R jaw lip_low lip_low_L lip_low_R '
+              'mouth_floor').split()
+FINGER_NAMES = ['%s_%d' % (f, k) for f in ('thumb', 'index', 'middle', 'ring', 'little') for k in (1, 2, 3)]
+
+
+def rig_kind(entry, model):
+    """('hand_L' | 'hand_R' | 'face' | a HAIR_RIGS key, rig set name) of a model with a small rig, else None.
+    Names alone are not enough: most soldiers' heads and hands are skinned to plain body joints."""
+    name = entry['name'].lower()
+    used = model_joints(model)
+    if not used:
+        return None
+    rset = RIG_SET_OF.get(entry['id'], 'A1')
+    for key, hair in HAIR_RIGS.items():
+        if key in name:
+            return key, hair[2]
+    if 'matsuge' in name or entry['id'] == 2600 or ('_head' in name and max(used) >= 24):
+        return 'face', rset
+    m = re.search(r'hand_(?:\w+_)?([lr])_', name)
+    if m and len(used) >= 15:
+        return 'hand_' + m.group(1).upper(), rset
+    return None
+
+
+def model_joints(model):
+    """every joint number in the bone lists of all LODs"""
+    out = set()
+    for k in range(len(model.lod_offsets)):
+        if model.lod_offsets[k] >= 0:
+            for p in model.lod(k).parts:
+                if p.fmt and p.fmt & nud.F_SKIN:
+                    out.update(p.bones)
+    return out
+
+
+class Rig:
+    """One small rig hung on the body skeleton `sk`.
+
+    bones: list of dict(name, parent = ('body', track) or ('rig', bone), t, r, s = rest scale or None,
+           world = rest matrix without the scale), game space.
+    palette: what joint number j of the model means, in the order the game fills its matrices:
+      hand  (0x71BC0): upper arm, forearm, hand, 15 finger joints, forearm twist. Models whose character entry does
+                       not have the 'full' flag leave out the upper arm, so all their numbers are one lower.
+      face  (0x715E0): chest, neck, head, 26 face joints.
+      hair  (0x4C3E0): neck, head, then one per hair track."""
+
+    def __init__(self, romdata, sk, kind, rset):
+        self.kind, self.rset = kind, rset
+        body_trans, face, hand_l, hand_r = RIG_SETS[rset]
+        ref = sk if sk.trans.id == body_trans else Skeleton(romdata, body_trans, sk.rot.id)
+        self.bones, self.base = [], None
+        if kind == 'face':
+            a = A.load(romdata, face)
+            pose = a.pose(0)
+            for k in range(FACE_BONES):                     # three tracks per bone: move, turn, scale
+                par = a.parents[3 * k]
+                self._bone(sk, ref, 'face_%02d_%s' % (k, FACE_NAMES[k]), 5, par // 3 if par >= 0 else None,
+                           pose[3 * k]['t'], pose[3 * k + 1]['r'], pose[3 * k + 2]['s'])
+            self.palette = [('body', t) for t in (3, 4, 5)] + [('rig', k) for k in range(FACE_BONES)]
+            return
+        hair = kind in HAIR_RIGS
+        rot_id, trans_id = HAIR_RIGS[kind][:2] if hair else hand_l if kind == 'hand_L' else hand_r
+        rot, trans = A.load(romdata, rot_id), A.load(romdata, trans_id)
+        arm = (7, 8, 9) if kind == 'hand_L' else (11, 12, 13)
+        for k in range(rot.ntracks):
+            par = rot.parents[k]
+            self._bone(sk, ref, '%s_%02d' % (kind, k) if hair else '%s_%s' % (kind, FINGER_NAMES[k]),
+                       5 if hair else arm[2], par if par >= 0 else None, trans.pose(0)[k]['t'], rot.pose(0)[k]['r'])
+        fingers = [('rig', k) for k in range(rot.ntracks)]
+        if hair:
+            self.palette = [('body', 4), ('body', 5)] + fingers
+            return
+        # forearm twist (0x643B0): halfway from elbow to wrist, turned by half of the hand's roll
+        half = [x / 2 for x in sk.rest_t[arm[2]]]
+        self.twist = len(self.bones)
+        roll = (half_roll(sk.rest_r[arm[2]]), 0, 0)
+        self.bones.append(dict(name='forearm_%s_twist' % kind[-1], parent=('body', arm[1]), t=half, r=roll, s=None,
+                               world=A.mat_mul(sk.world[arm[1]], A.mat_trs(half, roll)), hand=arm[2]))
+        self.palette = [('body', t) for t in arm] + fingers + [('rig', self.twist)]
+
+    def _bone(self, sk, ref, name, body, par, t, r, s=None):
+        if par is not None:
+            parent, pw = ('rig', par), self.bones[par]['world']
+            if self.bones[par]['s']:
+                raise ValueError('%s: parent has a rest scale' % name)   # only a childless face bone has one
+        else:                       # the rig's own body size decides where it sits, also on another size's skeleton
+            parent, pw = ('body', body), sk.world[body]
+            if ref is not sk:
+                w = A.mat_mul(inv_rigid(pw), A.mat_mul(ref.world[body], A.mat_trs(t, r)))
+                t = [w[i][3] for i in range(3)]
+        if s and max(abs(x - 1.0) for x in s) < 1e-6:
+            s = None
+        self.bones.append(dict(name=name, parent=parent, t=list(t), r=r, s=s, world=A.mat_mul(pw, A.mat_trs(t, r))))
+
+    def skin_joint(self, j, full=True):
+        """index in the skin's joint list for joint number j of a model"""
+        if self.kind in ('hand_L', 'hand_R') and not full:
+            j += 1
+        kind, k = self.palette[j]
+        return k if kind == 'body' else self.base + k
+
+
+def half_roll(r):
+    """half of the turn about X in the game's own angle split (0x40080), int16 angle units"""
+    m = A.mat_trs(None, r)
+    return math.atan2(m[2][1], m[2][2]) / A.ANGLE / 2
+
+
+def add_skeleton(gl, sk, anim=None, fps=60.0, rigs=()):
+    """nodes 0.. for the tracks (then the joints of `rigs`), a skin; returns (skin index, root node list)."""
     base = len(gl.g['nodes'])
     for t in range(sk.n):
         nd = dict(name='%02d_%s' % (t, sk.names.get(t, 'track')), translation=list(cpos(sk.rest_t[t])),
@@ -252,12 +380,27 @@ def add_skeleton(gl, sk, anim=None, fps=60.0):
         if kids:
             nd['children'] = kids
         gl.g['nodes'].append(nd)
+    worlds, total = [(w, None) for w in sk.world], sk.n
+    for rig in rigs:
+        rig.base = total
+        for k, b in enumerate(rig.bones):
+            node = base + total + k
+            gl.g['nodes'].append(dict(name=b['name'], translation=list(cpos(b['t'])),
+                                      rotation=list(cquat(quat_euler(b['r'])))))
+            if b['s']:
+                gl.g['nodes'][-1]['scale'] = list(b['s'])
+            kind, p = b['parent']
+            gl.g['nodes'][base + (p if kind == 'body' else rig.base + p)].setdefault('children', []).append(node)
+            worlds.append((b['world'], b['s']))
+        total += len(rig.bones)
     ibm = []
-    for t in range(sk.n):
-        mi = inv_rigid(cmat(sk.world[t]))
+    for w, s in worlds:
+        mi = inv_rigid(cmat(w))
+        if s:
+            mi = [[x / s[i] for x in mi[i]] for i in range(3)] + [mi[3]]
         ibm.append([mi[r][c] for c in range(4) for r in range(4)])
     a_ibm = gl.add(ibm, 'f', 5126, 'MAT4')
-    gl.g.setdefault('skins', []).append(dict(joints=list(range(base, base + sk.n)), inverseBindMatrices=a_ibm,
+    gl.g.setdefault('skins', []).append(dict(joints=list(range(base, base + total)), inverseBindMatrices=a_ibm,
                                              skeleton=base))
     roots = [base + t for t in range(sk.n) if sk.parents[t] == -1]
     if anim is not None:
@@ -281,6 +424,17 @@ def add_skeleton(gl, sk, anim=None, fps=60.0):
         for t in range(sk.n):
             samplers.append(dict(input=a_time, output=gl.add(rkeys[t], 'f', 5126, 'VEC4'), interpolation='LINEAR'))
             channels.append(dict(sampler=len(samplers) - 1, target=dict(node=base + t, path='rotation')))
+        for rig in rigs:
+            for k, b in enumerate(rig.bones):
+                if 'hand' not in b:
+                    continue                          # fingers, face and hair keep their rest pose: no data here
+                keys = []                             # the forearm twist follows the hand as in 0x643B0
+                for key in range(anim.nkeys):
+                    r = anim.pose(key)[b['hand']]['r'] or sk.rest_r[b['hand']]
+                    keys.append(cquat(quat_euler((half_roll(r), 0, 0))))
+                samplers.append(dict(input=a_time, output=gl.add(keys, 'f', 5126, 'VEC4'), interpolation='LINEAR'))
+                channels.append(dict(sampler=len(samplers) - 1,
+                                     target=dict(node=base + rig.base + k, path='rotation')))
         gl.g.setdefault('animations', []).append(dict(name=anim.name, samplers=samplers, channels=channels))
     return len(gl.g['skins']) - 1, roots
 
@@ -333,18 +487,27 @@ def hand_arm(name):
     return None
 
 
-def add_model(gl, tex, entry, data, lod=0, sk=None, skin=None, attach=None):
+def add_model(gl, tex, entry, data, lod=0, sk=None, skin=None, attach=None, rig=None, twist=None):
+    """rig: the Rig this model is skinned to; twist: {22: skin joint, 23: ...} when the scene has hand rigs, for the
+    sleeve ends of a body (see 'Small rigs' in the doc)."""
     model = nud.Model(entry, data)
     n = model.lod(lod) if model.lod_offsets[lod] >= 0 else None
     if n is None:
         gl.notes.append('%s: no model in LOD slot %d' % (entry['name'], lod))
         return None
     prims, info = [], dict(parts=0, verts=0, tris=0, skinned=False)
-    arm = hand_arm(entry['name']) if sk is not None and attach is None else None
+    arm = hand_arm(entry['name']) if sk is not None and attach is None and rig is None else None
     hmap = hand_joint_map(n, sk, arm) if arm else None
     if hmap:
         gl.notes.append('%s: hand rig joints mapped by position to %s' % (
             entry['name'], ', '.join('%d->%s' % (j, sk.names.get(t, t)) for j, t in sorted(hmap.items()))))
+    joint = sk.track_of if sk is not None else None
+    if rig is not None:
+        full = max(model_joints(model)) >= 18
+        joint = lambda j: rig.skin_joint(j, full)  # noqa: E731
+        gl.notes.append('%s: own joints, rig %s (size %s)' % (entry['name'], rig.kind, rig.rset))
+    elif twist:
+        joint = lambda j: twist[j] if j in twist else sk.track_of(j)  # noqa: E731
     for p in n.parts:
         if not p.tris:
             continue
@@ -367,7 +530,7 @@ def add_model(gl, tex, entry, data, lod=0, sk=None, skin=None, attach=None):
                 if hmap:
                     js.append([hmap.get(p.bones[k] if k < len(p.bones) else -1, arm[2]) for k in jj])
                 else:
-                    js.append([sk.track_of(p.bones[k] if k < len(p.bones) else 0) for k in jj])
+                    js.append([joint(p.bones[k] if k < len(p.bones) else 0) for k in jj])
                 s = sum(ww) or 1.0
                 ws.append([x / s for x in ww])
             attrs['JOINTS_0'] = gl.add(js, 'H', 5123, 'VEC4', 34962)
@@ -387,7 +550,7 @@ def add_model(gl, tex, entry, data, lod=0, sk=None, skin=None, attach=None):
                 extras=dict(model_id=entry['id'], pak=os.path.basename(entry['pak']), lod=lod))
     if attach is not None and info['skinned']:
         node['extras']['fixed_to_bone'] = '%02d_%s' % (attach, sk.names.get(attach, 'track'))
-        gl.notes.append('%s: own rig not exported, fixed to bone %s' % (entry['name'], node['extras']['fixed_to_bone']))
+        gl.notes.append('%s: fixed to bone %s' % (entry['name'], node['extras']['fixed_to_bone']))
     if info['skinned']:
         node['skin'] = skin
     gl.g['nodes'].append(node)
@@ -472,8 +635,8 @@ def find_section_pak(romdata, section):
     raise KeyError('no %s.pak under area/' % section)
 
 
-def export(romdata, ids, out, pak=None, lod=0, anim_id=None, trans_id=1101, rot_id=1100, fps=60.0, area=None,
-           attach=None, collision=False, collision_only=False):
+def export(romdata, ids, out, pak=None, lod=0, anim_id=None, trans_id=None, rot_id=1100, fps=60.0, area=None,
+           attach=None, collision=False, collision_only=False, rigs=True):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     gl, tex = Gltf(out), nud.TexIndex(romdata)
     models = []
@@ -497,13 +660,24 @@ def export(romdata, ids, out, pak=None, lod=0, anim_id=None, trans_id=1101, rot_
             return infos, gl
     sk = skin = None
     if any(model_is_skinned(e, d, lod) for e, d in models):
+        kinds = {}                                # model id -> (rig kind, set); models sharing a rig share its joints
+        if rigs and not area:
+            kinds = {e['id']: rig_kind(e, nud.Model(e, d)) for e, d in models if e['id'] not in (attach or {})}
+            kinds = {i: k for i, k in kinds.items() if k}
+        if trans_id is None:
+            trans_id = RIG_SETS[next(iter(kinds.values()))[1]][0] if kinds else 1101
         sk = Skeleton(romdata, trans_id, rot_id)
+        if sk.n != 24:
+            kinds = {}
+        made = {k: Rig(romdata, sk, *k) for k in dict.fromkeys(kinds.values())}
         anim = A.load(romdata, anim_id) if anim_id else None
-        skin, roots = add_skeleton(gl, sk, anim, fps)
+        skin, roots = add_skeleton(gl, sk, anim, fps, made.values())
         gl.g['scenes'][0]['nodes'] += roots
+        twist = {22 if r.kind == 'hand_L' else 23: r.base + r.twist for r in made.values() if r.kind[:5] == 'hand_'}
     for e, d in models:
-        at = attach_track(e['name'], (attach or {}).get(e['id'])) if sk else None
-        infos['%d %s' % (e['id'], e['name'])] = add_model(gl, tex, e, d, lod, sk, skin, at)
+        rig = made[kinds[e['id']]] if sk and e['id'] in kinds else None
+        at = attach_track(e['name'], (attach or {}).get(e['id'])) if sk and not rig else None
+        infos['%d %s' % (e['id'], e['name'])] = add_model(gl, tex, e, d, lod, sk, skin, at, rig, twist if sk else None)
     gl.write()
     return infos, gl
 
@@ -520,10 +694,10 @@ def main(a):
     else:
         ids = [int(x) for x in a[1].split(',')]
         infos, gl = export(romdata, ids, a[2], pak=opt('--pak', '') or None, lod=opt('--lod', 0),
-                           anim_id=opt('--anim', 0) or None, trans_id=opt('--trans', 1101), rot_id=opt('--rot', 1100),
-                           fps=opt('--fps', 60.0),
+                           anim_id=opt('--anim', 0) or None, trans_id=opt('--trans', 0) or None,
+                           rot_id=opt('--rot', 1100), fps=opt('--fps', 60.0),
                            attach=dict(tuple(int(x) for x in kv.split(':')) for kv in opt('--attach', '').split(',') if kv),
-                           **hit)
+                           rigs='--no-rigs' not in a, **hit)
     for k, v in infos.items():
         print('%-55s %s' % (k, v))
     print('%d textures written next to %s' % (len(gl.tex_by_name), gl.path))

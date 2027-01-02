@@ -157,6 +157,96 @@ Vertices are stored in the rest pose (model space, feet at y = 0, Derrick 16.6 u
 **10 units ≈ 1 metre**). Rest pose check: with INITIAL_TRANS_A1 + INITIAL_ROT_A, vertices bound 100 % to one bone
 land close to that bone in its own frame (e.g. upper arm vertices along +X, 0–1.4 units from the shoulder).
 
+## Small rigs: fingers, face, hair, forearm twist
+
+Decoded 2027-01-01 (task P4.5b) from the game's code and data; nothing was checked in the running game.
+`tools/model_gltf.py` exports these as real joints. `--no-rigs` gives the older output (everything fixed to the head
+or hand).
+
+### Who uses which data: the character table (`0x248FE0`)
+
+68 entries of 0x34 bytes: +0x00 i16 character number, +0x04 name, +0x08 f32 size, +0x10 number of outfits, +0x14 one
+pointer per outfit. `0x64340` looks a character up; `0x646F0` builds its rest matrices from the first outfit.
+
+- **Outfit**: i16, i16 variant count, then 0x1C bytes per variant. In a variant: +0x02 i16 **"full hand" flag**, then
+  pointers to the model lists: +0x08 body, +0x0C head, +0x10 left hand, +0x14 right hand (0 = none).
+- An outfit pointer can be 0 (one character).
+- **Model list**: two animation ids, a count, then the model ids. The ids are (rest turns, rest moves); for a head they
+  are (INITIAL_HEAD, a start face clip).
+
+Every face / finger model in the table belongs to exactly one of three sets:
+
+| Set | Body moves | Head | Left hand (turns, moves) | Right hand | Used by |
+|---|---|---|---|---|---|
+| A1 | 1101 | 1188 `HEAD_X` | 1093, 1094 | 1096, 1097 | Derrick, Solus (`banz`), most men |
+| A2 | 1102 | 1099 `HEAD_NAVI` | 1093, 1095 | 1096, 1098 | Alex (`navi`), Rita, other women |
+| child | 4960 | 4965 `HEAD_CHILD` | 1093, 4961 | 1096, 4959 | child characters |
+
+So this also answers which INITIAL_TRANS a character uses. The exporter has the same table (`RIG_SETS`,
+`RIG_SET_OF`); models that are in no list use A1 (a default, not proven).
+
+### The rigs
+
+| Rig | Hangs on | Joints | Joint numbers in the model |
+|---|---|---|---|
+| Hand | track 9 / 13 (hand) | 15: thumb, index, middle, ring, little x 3 | 0 upper arm, 1 forearm, 2 hand, 3-17 fingers, 18 forearm twist (`0x71BC0`) |
+| Face | track 5 (head) | 26 | 0 chest, 1 neck, 2 head, 3-28 face (`0x715E0`) |
+| Hair | track 5 (head) | 10 Alex, 13 Rita, 17 Solus | 0 neck, 1 head, 2+ hair tracks (`0x4C3E0`) |
+
+- **Hand numbering shifts by one** unless the outfit has the "full hand" flag (Derrick, and the first-person soldier
+  hands): without it joint 0 is the forearm, 1 the hand, 2-16 the fingers, 17 the twist. In the files, exactly the
+  models with a joint 18 have the flag, so the exporter goes by that.
+- **Eyelashes** (`matsuge`) and the child glasses (2600) use the face numbering and share the head's joints.
+- **Face** animations have three tracks per joint: move, turn, scale. Joints 22-25 hang on 21 (the jaw); all others
+  hang straight on the head. The only rest scale is joint 25 of the child head (X 0.9886).
+- **Hair data**: Alex 1771 (turns) + 1767 (moves), Rita 6376 + 6375, Solus 6554 + 6553.
+- Heads and hands of most soldiers (`navy_N_head`, `res_A_hand_..`: joints like 2, 3, 4 or 7, 8, 22) have no small rig;
+  their numbers look like plain body joints (a guess from the numbers). The exporter still fixes those heads whole to
+  the head bone, as before.
+
+**Forearm twist** (`0x643B0`, body matrices 23 left / 24 right). Halfway between elbow and wrist, turned like the
+forearm plus **half of the hand's roll** (turn about X). It is computed, not stored. This is also what joints
+**22 / 23 of body models** are, not the hand itself as first thought. The exporter adds it as `forearm_L_twist` /
+`forearm_R_twist` when a hand model is in the scene, and `--anim` bakes the half roll with the game's formula. A body
+exported without hands keeps the old mapping (22 / 23 on the hand), so its files did not change.
+
+### What moves them in the game
+
+| Part | Moved by | In the export |
+|---|---|---|
+| Fingers | data: 15-track hand poses, picked by code (`0x55CF0`) | rest pose, joints free |
+| Face | data: 32-track face / lip-sync clips, blended by code (`0x86F60`), with random timing in code (`0x86240`, probably blinking) | rest pose, joints free |
+| Hair | **code**: head movement drives a damped swing (`0x4C510`) that blends the rest pose with four stored poses, left / right / front / back (`0xB3760`) | rest pose, joints free |
+| Forearm twist | **code**: half of the hand's roll | baked with `--anim` |
+
+Hair poses: Alex 1768 L, 1769 R, 1770 F, 1772 B; Rita 6372 L, 6373 R, 6374 F, 6371 B; Solus 6424 L, 6421 R, 6423 F,
+6422 B. There is no hair animation over time in the data, so none is exported.
+
+A 32-track face clip fills the 26 face joints like this (`0x86650`; everything else stays at rest):
+
+| Clip track | Face joint | | Clip track | Face joint |
+|---|---|---|---|---|
+| 0-3 | 0-3 move | | 12, 13 | 8, 9 turn (eyeballs) |
+| 4, 5 | 4 move, turn | | 14-24 | 10-20 move |
+| 6, 7 | 5 move, turn | | 25, 26 | 21 move, turn (jaw) |
+| 8, 9 | 6 move, turn | | 27-29 | 22-24 move |
+| 10, 11 | 7 move, turn | | 30, 31 | 25 move, scale |
+
+Joint names in the export (`face_06_lid_up_L`, `hand_L_index_2`) are ours, from where the joints sit. Exporting hand
+poses and face clips is possible with the above but not built yet.
+
+### Checks (P4.5b)
+
+- Every vertex in the rest pose, new export against old, all 79 models with a small rig: largest difference
+  1.4e-7 m (rounding). Joint indices all in range; weights add up to 1 within 4e-8.
+- Derrick's hands (32 rig joints), Alex with head, hair, eyelashes and hands (68): each joint turned 29 degrees about
+  two axes, one at a time. Vertices not weighted to that joint or its children moved exactly 0.
+- Joints sit inside the part they move: on average 2-7 cm from their vertices (the larger values are the twist joint).
+- Byte-identical to before: Derrick's body alone and with the rider kick, Alex's body, props, `hon_under_A`, and a
+  sample of 29 head / hand / hair models without a small rig; `--no-rigs` also matches for Derrick.
+- Looked at a still of a curled hand, and of Alex's open jaw, closed eyelid and moved hair: no tearing. Not seen in
+  Blender or in the game.
+
 ## Checks done
 
 - `python tools/anim_dump.py game_files/romdata --check` → **5,051 / 5,051 animations read**, every key in range.
@@ -171,8 +261,9 @@ land close to that bone in its own frame (e.g. upper arm vertices along +X, 0–
 - Block mode (flag 8, 956 files): checked in a viewer and against the game's sampler in task P4.5
   (`nud.md`, "Checks done"); blocks join cleanly.
 - Packed rotations (step > 5) and curve mode (flag 0x100): code read, no file uses them.
-- Which INITIAL_TRANS each character uses (A1 / A2 / CHILD) is set at runtime (character +0x14), not traced yet.
-- NUDX models: see `nud.md` (full layout, textures, joints 22 / 23 = hands, hand models). Export with
+- Hand poses and face clips: how they drive the small rigs is known (above), but they are not exported yet.
+- The other small fields of the character table.
+- NUDX models: see `nud.md` (full layout, textures, hand models; joints 22 / 23 are the forearm twist, see "Small rigs"). Export with
   `tools/model_gltf.py` (textures + skeleton + animation); `anim_gltf.py` stays as the first, minimal version.
 
 ## Code map (default.xbe)
@@ -189,5 +280,10 @@ land close to that bone in its own frame (e.g. upper arm vertices along +X, 0–
 | `0x193170`, `0x193100` | shortest-way angle blend |
 | `0x192B90` | rotation unpack (int16 or packed) |
 | `0x193900`, `0x193740`, `0x1935C0`, `0x193680` | curve mode (unused) |
+| `0x64340`, `0x646F0` | character table lookup; build a character's rest matrices (body, hands, head) |
+| `0x715E0`, `0x71BC0`, `0x4C3E0` | skin matrices for head, hand, hair models |
+| `0x643B0` | forearm twist matrix |
+| `0x86650`, `0x86F60` | face clip (32 tracks) → face joints (78 tracks); face update |
+| `0x4C510`, `0xB3760` | hair swing; blend of the five hair poses |
 | `0x194260` → `0x194040` | chain walk → one 4×4 matrix per track |
 | `0x18C110/120/130`, `0x18C180`, `0x18C3B0`, `0x18C220` | matrix stack: rotX/Y/Z, translate, scale, store |
