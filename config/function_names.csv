@@ -746,9 +746,9 @@ address,name,system,confidence,evidence
 0x81C70,Script_AIHasItem,script,likely,game command AI_HasItem (#1195): 1 if the AI's character has item id (0x3CA70 -> 0x52060)
 0x81C90,Script_ObjHasItem,script,likely,game command Obj_HasItem (#1196): 1 if object id has item (0x3CA70)
 0x81CE0,Script_AICharValue611,script,maybe,game command AI_CharValue611 (#611): AI's character value i
-0x81D80,Script_AIGrabChar,script,maybe,game command AI_GrabChar (#1731): AI's character grabs object id (0x4D5A0) unless +0x16C = 1
-0x81DC0,Script_AIGrabRelease,script,maybe,game command AI_GrabRelease (#1732): AI's character releases its grab (0x4D610)
-0x81E80,Script_AIGrabTarget,script,maybe,"game command AI_GrabTarget (#1728): AI's character grabs its target (0x4D900, char+0x5AEC..)"
+0x81D80,Script_AILookAtChar,script,likely,game command AI_GrabChar (#1731): AI's character looks at object id (0x4D5A0); was Script_AIGrabChar
+0x81DC0,Script_AILookStop,script,likely,game command AI_GrabRelease (#1732): ends the forced look (0x4D610); was Script_AIGrabRelease
+0x81E80,Script_AILookAtTarget,script,likely,game command AI_GrabTarget (#1728): AI's character looks at its target (ForcedLook_AtObject 0x4D900); was Script_AIGrabTarget
 0x82000,Script_AISetCharValue5B00,script,maybe,game command AI_SetCharValue5B00 (#1739): AI's character +0x5B00 (0x4DAC0)
 0x82020,Script_AISetCharSpeed5B04,script,maybe,game command AI_SetCharSpeed5B04 (#1740): AI's character +0x5B04 (0x4DAD0)
 0x82080,Script_AILockReset,script,likely,"game command AI_LockReset (#1725): AI's character lock-on cancel and reset (0x48180, 0x48300)"
@@ -771,9 +771,9 @@ address,name,system,confidence,evidence
 0x82590,Script_HeroHitColor,script,maybe,game command Hero_HitColor (#929): Derrick's hit block (char+0x6030) values +0xC/+0xE (0x624C0)
 0x825C0,Script_GameValue13530,script,maybe,game command Game_Value13530 (#930): 0x13530() (debug 'Boke LV...')
 0x82610,Script_GameSetFlag146F0,script,maybe,game command Game_SetFlag146F0 (#804): 0x146F0(n)
-0x82620,Script_HeroLookSetParams,script,likely,"game command Hero_LookSetParams (#918): nine look/head controller values for Derrick (0x5D7D0, same as Look_SetParams)"
-0x826B0,Script_HeroLookCmd5D850,script,maybe,game command Hero_LookCmd5D850 (#919): Derrick's look controller command (0x5D850)
-0x82820,Script_HeroLookCmd5D9B0,script,maybe,game command Hero_LookCmd5D9B0 (#921): Derrick's look controller command (0x5D9B0)
+0x82620,Script_HeroCamShakeRotation,script,likely,game command Hero_LookSetParams (#918): rotation shake on Derrick's view (0x5D7D0); was Script_HeroLookSetParams
+0x826B0,Script_HeroCamShakeRotationStop,script,likely,game command Hero_LookCmd5D850 (#919): stops the rotation shake (0x5D850); was Script_HeroLookCmd5D850
+0x82820,Script_HeroCamShakeZoomStop,script,likely,game command Hero_LookCmd5D9B0 (#921): stops the zoom kick (0x5D9B0); was Script_HeroLookCmd5D9B0
 0x82880,Script_HeroRumbleSet,script,maybe,game command Hero_RumbleSet (#1737): Derrick's pad rumble preset n (0x157020)
 0x828B0,Script_HeroRumbleSet2,script,maybe,game command Hero_RumbleSet2 (#1744): Derrick's pad rumble preset n (0x157060)
 0x828E0,Script_AISetOutfit,script,sure,game command AI_SetOutfit (#808): outfit n on the AI's character (Outfit_Set 0x4CC30)
@@ -808,9 +808,9 @@ address,name,system,confidence,evidence
 0x83360,Script_AISetObjFlag1C8,script,maybe,game command AI_SetObjFlag1C8 (#1463): AI's object +0x1C8 unless dead (0x3C340)
 0x833A0,Script_AISetObjTimer1C0,script,maybe,game command AI_SetObjTimer1C0 (#1515): AI's object +0x1C0 = frames unless dead (0x3C390)
 0x833C0,Script_ObjSetTimer1C0,script,maybe,game command Obj_SetTimer1C0 (#1516): object id +0x1C0 = frames (0x3C390)
-0x83400,Script_HeroSetObjFlags140,script,maybe,game command Hero_SetObjFlags140 (#1473): Derrick's object +0x140 bits (0x3D5B0)
-0x83420,Script_HeroClearObjFlags140,script,maybe,game command Hero_ClearObjFlags140 (#1474): Derrick's object +0x140 flags (0x3D5E0)
-0x83430,Script_HeroDist140,script,maybe,game command Hero_Dist140 (#1749): float +0x140 of Derrick's object (0x3D610)
+0x83400,Script_HeroMaskButtons,script,likely,game command Hero_SetObjFlags140 (#1473): hides buttons from Derrick (Obj_MaskButtons 0x3D5B0); was Script_HeroSetObjFlags140
+0x83420,Script_HeroClearButtonMask,script,likely,game command Hero_ClearObjFlags140 (#1474): shows the hidden buttons again (0x3D5E0); was Script_HeroClearObjFlags140
+0x83430,Script_HeroPadIdleTime,script,likely,game command Hero_Dist140 (#1749): seconds without pad input (0x3D610); was Script_HeroDist140
 0x83450,Script_MotionSetCmdAI,script,maybe,"game command MotionSet_CmdAI (#1623): AI's character motion set command n (1..3, 0x4BC50)"
 0x834A0,Script_MotionSetStateAI,script,maybe,game command MotionSet_StateAI (#1625): AI's character motion set state (0x4BCB0)
 0x83510,Script_HeroIsHolding,script,likely,"game command Hero_IsHolding (#1786, #1793): 1 if Derrick holds an object (char+0x54F4)"
@@ -833,21 +833,21 @@ address,name,system,confidence,evidence
 0x83B00,Script_AIRandomEvent,script,maybe,game command AI_RandomEvent (#1205): AI brain +0x3E4 slot (0..9) random timer (0x6B6E0)
 0x87C20,Script_Atan2Deg,script,sure,"game command Atan2Deg (#1613): atan2(y, x) in degrees"
 0x87CA0,Script_InAngleRange,script,likely,game command InAngleRange (#3): 1 if an angle (deg) is between min and max (wraps at 360)
-0x87D50,Script_PadSetting1,script,maybe,game command Pad_Setting1 (#1762): pad pool value (0x54810)
+0x87D50,Script_OptionStickLayout,script,likely,game command Pad_Setting1 (#1762): stick layout option (0x54810 -> Option_GetStickLayout); was Script_PadSetting1
 0x87D70,Script_OptionLookSpeed,script,maybe,"game command Option_LookSpeed (#1764): pad setting +2 (0x20870, default 2); hero scales look speed by it (look sensitivity)"
 0x88540,Script_PadStickAngleR3,script,maybe,game command Pad_StickAngleR3 (#252): right-stick angle (0x545E0 + 0x87AA0)
-0x88620,Script_PadStickTiltR2,script,maybe,game command Pad_StickTiltR2 (#249): right-stick tilt (0x545E0 + 0x87A20)
+0x88620,Script_PadStickTiltLeft,script,sure,game command Pad_StickTiltR2 (#249): tilt of axes 2 and 3 = LEFT stick after the stick layout swap (Key_GetAxis + Stick_Tilt); was Script_PadStickTiltR2
 0x88CA0,Script_PadStickTiltRaw,script,likely,game command Pad_StickTiltRaw (#1535): stick tilt from the raw axes (0x544B0 + 0x87A20 dead zone 0.3)
 0x89020,Script_PadAxis0,script,likely,"game command Pad_Axis0 (#1559): raw stick axis 0 of the active pad (pad pool 0x2A9BA8, index 0x244C1C) x 0.0045, clamped -1..1"
 0x89070,Script_PadAxis1,script,likely,"game command Pad_Axis1 (#1560): raw stick axis 1 of the active pad x 0.0045, clamped -1..1"
 0x89110,Script_PadAxis3,script,likely,"game command Pad_Axis3 (#1558): raw stick axis of the active pad x 0.0045, clamped -1..1"
 0x89160,Script_PadStick10,script,maybe,game command Pad_Stick10 (#10): stick value (0x87DE0)
 0x891F0,Script_PadStick15,script,maybe,game command Pad_Stick15 (#15): stick value (0x88410)
-0x893B0,Script_PadVibrate2,script,likely,"game command Pad_Vibrate2 (#1545): pad vibration, motor set 2 (0x89200)"
-0x893D0,Script_PadVibrate3,script,likely,"game command Pad_Vibrate3 (#1546): pad vibration, motor set 2 variant (0x89200)"
-0x89430,Script_PadVibrate4,script,likely,"game command Pad_Vibrate4 (#1498): pad vibration (0x89200 mode 0, motor set 2)"
-0x89450,Script_PadVibrate,script,likely,"game command Pad_Vibrate (#1499): pad vibration: strength -1..1 (x220), frames 8..240 (0x89200, motor set 3)"
-0x89470,Script_PadVibrate5,script,likely,"game command Pad_Vibrate5 (#1500): pad vibration (0x89200 mode 0, motor set 0)"
+0x893B0,Script_PadFlickLeftXRaw,script,sure,"game command #1545: stick flick test on axis 2 raw (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history; was Script_PadVibrate*, no vibration code is reached"
+0x893D0,Script_PadFlickLeftYRaw,script,sure,"game command #1546: stick flick test on axis 3 raw (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history; was Script_PadVibrate*, no vibration code is reached"
+0x89430,Script_PadFlickLeftXLockOn,script,sure,"game command #1498: stick flick test on axis 2 with the lock-on swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history; was Script_PadVibrate*, no vibration code is reached"
+0x89450,Script_PadFlickLeftYLockOn,script,sure,"game command #1499: stick flick test on axis 3 with the lock-on swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history; was Script_PadVibrate*, no vibration code is reached"
+0x89470,Script_PadFlickRightXLockOn,script,sure,"game command #1500: stick flick test on axis 0 with the lock-on swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history; was Script_PadVibrate*, no vibration code is reached"
 0x894B0,Script_SoundPlaySE,script,likely,"game command Sound_PlaySE (#18, #1193): plays a sound effect (id remapped per area by 0x9FAE0) through the sound bank (0x23FF0)"
 0x894D0,Script_SoundStop23700,script,maybe,game command Sound_Stop23700 (#1194): 0x23700(id)
 0x894E0,Script_SoundFadeStream,script,maybe,game command Sound_FadeStream (#1511): fades a sound stream over frames (0x23770)
@@ -877,7 +877,7 @@ address,name,system,confidence,evidence
 0x97670,Script_CharSetFlag1C40,script,maybe,game command Char_SetFlag1C_40 (#1766): sets/clears flag 0x40 in char +0x1C/+0x1E
 0x978E0,Script_LifeSetLevelMax,script,sure,game command Life_SetLevelMax (#526): sets the life level (Life_SetLevel 0x48E10) and recomputes max life (Life_InitMax 0x48B40)
 0x97950,Script_CharLifeLock,script,likely,"game command Char_LifeLock (#1579): life lock on this character (0x48AA0 / 0x48A80 / 0x48A90, like AI_LifeLock)"
-0x979F0,Script_LookSetParams2,script,likely,"game command Look_SetParams2 (#623): nine look/head controller values for this character (0x5D7D0, same as Look_SetParams)"
+0x979F0,Script_CamShakeRotation,script,likely,game command Look_SetParams2 (#623): rotation shake for this character (CamShake_StartRotation 0x5D7D0); was Script_LookSetParams2
 0x97DB0,Script_CharSet5AE8,script,maybe,game command Char_Set5AE8 (#284): char+0x5AE8 = f (0 if <= 0)
 0x97F00,Script_CharHeadLookAt,script,maybe,"game command Char_HeadLookAt (#620): head looks at a point (char+0x7950, 0x5DDD0)"
 0x97F60,Script_CharSetHeadTurn,script,maybe,"game command Char_SetHeadTurn (#622): head/neck turn (char+0x7950, 0x5DE30)"
@@ -914,16 +914,16 @@ address,name,system,confidence,evidence
 0x991D0,Script_MotionBlendReset,script,maybe,game command Motion_BlendReset (#1211): blend controller (char+0xD50) reset (0x852E0; pistol shot debug)
 0x992A0,Script_CharGet4936,script,maybe,game command Char_Get4936 (#1008): char+0x4936 (word)
 0x993D0,Script_CharSet4954,script,maybe,game command Char_Set4954 (#756): char+0x4954 value (0x841D0)
-0x99430,Script_LookSetPitchSpeed,script,maybe,game command Look_SetPitchSpeed (#1219): look controller (char+0x3A0) +0xC/+0xE (0x5D430)
-0x99450,Script_LookReset1220,script,maybe,game command Look_Reset1220 (#1220): look controller (char+0x3A0) reset (0x5D470; pistol shot debug)
+0x99430,Script_LookSetBlendFrames,script,likely,"game command Look_SetPitchSpeed (#1219): length of the view blend (0x5D430), not a speed; was Script_LookSetPitchSpeed"
+0x99450,Script_LookCancelBlend,script,likely,game command Look_Reset1220 (#1220): stops the view blend (0x5D470); was Script_LookReset1220
 0x99490,Script_LookGetEyePitch,script,maybe,game command Look_GetEyePitch (#285): look controller (char+0x3A0) +0x14 as degrees (debug 'EyePitch')
 0x994B0,Script_LookGetPitchB,script,maybe,game command Look_GetPitchB (#286): look controller (char+0x3A0) +0x18 as degrees (debug 'NPC Pitch Reset')
 0x994D0,Script_LookSetPitch,script,likely,game command Look_SetPitch (#79): look controller (char+0x3A0) pitch (0x5D500; debug 'NPC Pitch Reset')
 0x99500,Script_LookSetPitchB,script,maybe,game command Look_SetPitchB (#287): look controller (char+0x3A0) +0x18 (0x5D520)
 0x99610,Script_LookSet100,script,maybe,game command Look_Set100 (#294): look controller (char+0x3A0) +0x100
 0x99640,Script_LookSet104,script,maybe,game command Look_Set104 (#295): look controller (char+0x3A0) +0x104
-0x996A0,Script_LookSetYawMin,script,maybe,game command Look_SetYawMin (#297): look controller (char+0x3A0) +0x108 limit
-0x996D0,Script_LookSetYawMax,script,maybe,game command Look_SetYawMax (#298): look controller (char+0x3A0) +0x10C limit
+0x996A0,Script_LookSetPitchMin,script,likely,game command Look_SetYawMin (#297): look controller +0x108 is the pitch limit in Look_Update; was Script_LookSetYawMin
+0x996D0,Script_LookSetPitchMax,script,likely,game command Look_SetYawMax (#298): look controller +0x10C is the pitch limit in Look_Update; was Script_LookSetYawMax
 0x997B0,Script_LookGetEyeYaw,script,likely,game command Look_GetEyeYaw (#299): look controller (char+0x3A0) +0x24 as degrees (debug 'EyeYaw')
 0x99810,Script_LookSetYaw,script,maybe,game command Look_SetYaw (#301): look controller (char+0x3A0) yaw (0x5D570)
 0x99840,Script_LookSetYaw28,script,maybe,game command Look_SetYaw28 (#302): look controller (char+0x3A0) +0x28
@@ -1313,3 +1313,172 @@ address,name,system,confidence,evidence
 0x427D0,Hit_TestTriangle,collision,likely,"one TRI against a moving sphere/capsule; calls Hit_SkipTriangle with the query flags"
 0x457E0,Hit_WalkTree,collision,likely,"recursive walk of the BSP chunk: node = front, back, first triangle, count; tests the node's triangles, then front and back"
 0x46190,Hit_ForEachTriangle,collision,likely,"calls a callback with the 3 points and the surface word of every TRI of a hit block"
+# Camera and player input (P5.6): pad path, key_mgr, look controller, view blocks. docs/decomp/camera_input.md
+0x118F0,Pad_AnyPressed,input,likely,1 if any button was pressed this frame
+0x1BE60,Camera_DefaultFov,camera,sure,returns 0x2E38 = 65 degrees (left to right)
+0x1E5C0,DevCamera_FreeFly,camera,maybe,developer free camera walk ('sample mode')
+0x20740,Option_ApplyToPlayer,input,sure,option word -> Pad_SetLayout -> Pad_WriteLayoutTable for one player
+0x207D0,Option_ApplyMain,input,sure,same with option slot 4 (the single-player profile) written to player 1
+0x20820,Option_SetLookSpeed,input,sure,option word bits 0-2
+0x20870,Option_GetLookSpeed,input,sure,option word bits 0-2 (default 2); scripts scale look speed by (value + 2) / 4
+0x208C0,Option_SetStickLayout,input,sure,option word bits 3-4
+0x20930,Option_GetStickLayout,input,sure,option word bits 3-4; 1 swaps the two sticks' left/right axes (table 0x244C0C)
+0x20980,Option_SetInvertLook,input,sure,option word bit 8
+0x209E0,Option_GetInvertLook,input,sure,option word bit 8; Key_UpdateItem flips the right stick's up/down axis when set
+0x20A30,Option_SetButtonLayout,input,sure,option word bits 5-7
+0x20AB0,Option_GetButtonLayout,input,sure,"option word bits 5-7, used as the row for Pad_SetLayout"
+0x20B00,Option_SetBit9,input,maybe,option word bit 9; meaning not known
+0x20B60,Option_GetBit9,input,maybe,option word bit 9 -> character status +0x799C bit 0; meaning not known
+0x20BB0,Option_SetRumble,input,likely,option word bit 10
+0x20C20,Option_GetRumble,input,likely,option word bit 10
+0x20C70,Option_SetBit12,input,maybe,option word bit 12; meaning not known
+0x20CE0,Option_GetBit12,input,maybe,option word bit 12 -> character status +0x799C bit 1; meaning not known
+0x21C80,View_InitBlock,camera,sure,"view defaults: FOV 65 degrees, 640 x 448, aspect 1.2987"
+0x21D00,View_SetCount,camera,sure,"0x29BD48 = number of views, at most 4"
+0x21D80,View_Set,camera,sure,"(player, matrix, area, fov) writes the camera into view block 0x29BD50 + n*0x1B0"
+0x21E70,View_SetBody,camera,likely,"(player, matrix, area) stores the player's body matrix and area in the view block"
+0x21ED0,View_GetCurrentMatrix,camera,sure,"returns 0x29BC30, the camera matrix of the view being drawn (86 callers)"
+0x21EE0,View_GetInfo,camera,sure,"(out, n) inverse view pointer, viewport, aspect and FOV of view n"
+0x21F40,View_SetViewport,camera,sure,"(n, aspect, x, y, w, h)"
+0x21F90,View_MakeCurrent,camera,sure,"copies view n to the current-view globals (0x29BC30.., 0x29C5C0..) and builds the culling frustum"
+0x220D0,View_SetFar,camera,likely,0x29C5FC = far distance
+0x220E0,View_Reapply,camera,likely,sets the current view and projection again in the middle of a frame
+0x22140,View_DistanceToNearest,camera,sure,"(out pos, point) distance to the nearest camera"
+0x222C0,View_DrawAll,camera,sure,"for each view: View_MakeCurrent, view matrix, projection (near 0.1), viewport, then the draw lists; back to 640 x 448 at the end"
+0x22970,Pad_AssignPort,input,sure,"(player, port) writes 0x2A8C75 and takes the port away from any other player (-1)"
+0x229C0,Pad_GetPlayerPort,input,sure,player -> port from 0x2A8C75 (4 counts as player 1); the option word is then picked by that port
+0x22AE0,Pad_WriteLayoutTable,input,sure,"copies a 0x21-byte layout into 0x2A8C79 + player*0x21, then refreshes the rumble switch (0x156FD0)"
+0x22B30,Pad_GetConnectState,input,likely,(player) reads the connect state of the player's port
+0x22B50,Pad_ReadPort,input,sure,port state (Pad_GetByPort) -> raw/menu block 0x2988B0 + port*100; own dead zone; stick also given as direction bits 0x10000..0x80000
+0x22E80,Pad_UpdateAll,input,sure,once per game frame: 0x22B50 for 4 ports then Pad_ApplyLayout for 4 players; if 0x2A8C70 bit 0 is set it clears every block once instead
+0x22FB0,Pad_ClearAll,input,sure,"(all) clears the pressed bits of all 4 player blocks, and held/repeat bits too when arg is set; called from the main game loop 0x1C130"
+0x23050,Pad_Init,input,likely,called by Game_Init: default port map and button layout (0x241920) for the 4 players
+0x24880,View_BuildFrustum,camera,sure,"(matrix, angle, aspect, far) culling planes at 0x2A8D20; always called with 65, 1.3333, 2000"
+0x3CE30,Obj_StartCamShake,camera,likely,"CamShake_StartRotation on an object; called by game events (0x35AF0, 0x35A40, 0x104660)"
+0x3D040,Obj_FlushInput,input,likely,Key_Flush on an object's key_mgr item; called by Game_UserPauseEnd
+0x3D5B0,Obj_MaskButtons,input,likely,Key_MaskAdd on an object's key_mgr item
+0x3D5E0,Obj_ClearButtonMask,input,likely,Key_MaskClear on an object's key_mgr item
+0x3D610,Obj_GetPadIdleTime,input,likely,Key_GetIdleTime on an object's key_mgr item
+0x3D640,Obj_ResetPadIdleTime,input,likely,Key_ResetIdleTime on an object's key_mgr item
+0x3D670,Obj_GetPadPort,input,likely,"pad port of an object, < 0 when no player drives it"
+0x4D5A0,ForcedLook_AtObjectId,camera,maybe,look at an object by id
+0x4D610,ForcedLook_Stop,camera,sure,"state 5 or 6 (returning), target and parameters cleared"
+0x4D730,ForcedLook_Reset,camera,likely,resets the forced look state at status +0x5AEC
+0x4D810,ForcedLook_Apply,camera,likely,writes the forced yaw and pitch into the look controller
+0x4D900,ForcedLook_AtObject,camera,sure,state 3: look at an object (status +0x5B08/+0x5B0C)
+0x4D970,ForcedLook_AtObjectBone,camera,sure,state 3 with a bone number 1..22 at +0x5AEE
+0x4DA00,ForcedLook_AtPoint,camera,sure,state 4: look at a world point (+0x5B10)
+0x4DA60,ForcedLook_StopKeepParams,camera,likely,"as ForcedLook_Stop but only from states 3/4, and keeps the speed parameters"
+0x4DB00,ForcedLook_IsActive,camera,likely,1 while a forced look runs
+0x53820,Brain_GetVirtualPad,input,likely,brain item (pool 0x2A9B88) + 0xE10
+0x53B60,Key_ResetHistory,input,likely,clears the 480-entry stick/button history and ignores input for 4 frames
+0x53C20,Key_InitItem,input,likely,default values of a new key_mgr item
+0x53CA0,Key_UpdateItem,input,sure,"sticks and buttons of one character each frame: low 5 bits dropped, |v| < 0x41 becomes 0, up/down flipped, history entry written; port < 0 reads the virtual pad"
+0x53E80,Key_ScanPressed,input,likely,history scan behind Key_PressedInTime
+0x53F20,Key_ScanAxis,input,sure,walks one axis of the history back in time and calls a compare function until it hits or the window ends
+0x54000,Key_AxisRoseAbove,input,sure,"Key_ScanAxis compare: now at or over the limit, the two samples before it under"
+0x54030,Key_AxisFellBelow,input,sure,"Key_ScanAxis compare: now at or under the limit, the two samples before it over"
+0x54070,Key_AllocItem,input,sure,takes a key_mgr item for a character (kept at task +0x140)
+0x540B0,Key_FreeItem,input,sure,gives a key_mgr item back
+0x540E0,Key_Update,input,sure,Key_UpdateItem by slot; called from CharTask_Update
+0x54100,Key_PressedInTime,input,likely,"(slot, mask, from, length) button press found in the history within a time window"
+0x54150,Key_FlickUpRaw,input,likely,raw axis crossed a limit upwards within a time window (Key_ScanAxis + 0x54000)
+0x541B0,Key_FlickDownRaw,input,likely,raw axis crossed a limit downwards within a time window (Key_ScanAxis + 0x54030)
+0x54210,Key_FlickUp,input,likely,Key_FlickUpRaw after the stick layout swap
+0x54270,Key_FlickDown,input,likely,Key_FlickDownRaw after the stick layout swap
+0x542D0,Key_FlickUpLockOn,input,likely,Key_FlickUp after the lock-on swap
+0x54340,Key_FlickDownLockOn,input,likely,Key_FlickDown after the lock-on swap
+0x544B0,Key_GetAxisRaw,input,sure,"(slot, axis) axis 0 right X, 1 right Y, 2 left X, 3 left Y; 0 while input is ignored or the axis is locked"
+0x544F0,Key_GetAxis,input,sure,Key_GetAxisRaw with axes 0 and 2 (the two left/right axes) swapped when the stick layout option is 1; the pad level does not move the sticks
+0x54570,Key_GetAxisLockOn,input,sure,Key_GetAxis with axes 0 and 2 swapped while locked on (not when the stick layout option is 1)
+0x545F0,Key_SetLockOn,input,sure,key_mgr item +0 = this character has a lock-on target; swaps the strafe and turn axes
+0x54610,Key_AITakePad,input,sure,"saves the port at +6 and sets it to -1, so the character reads the virtual pad (script AI_PadTake)"
+0x54650,Key_AIReturnPad,input,sure,puts the saved port back
+0x54690,Key_SetDisabled,input,sure,item +0x20: all axes and buttons read 0; set by CharTask_Update on death
+0x546B0,Key_Reset,input,likely,resets an item's masks and state
+0x546E0,Key_Flush,input,likely,clears buttons and history and ignores input for 4 frames; used when the user pause ends
+0x54720,Key_MaskFrame,input,likely,item +0x22: buttons hidden for this frame only
+0x54740,Key_MaskAdd,input,likely,item +0x24: buttons hidden until cleared
+0x54770,Key_MaskClear,input,likely,clears item +0x24
+0x54790,Key_GetIdleTime,input,likely,item +0x30: seconds without input
+0x547C0,Key_ResetIdleTime,input,likely,item +0x30 = 0
+0x547E0,Key_GetButtonLayout,input,sure,Option_GetButtonLayout for the item's port
+0x54810,Key_GetStickLayout,input,sure,Option_GetStickLayout for the item's port
+0x54840,Key_GetInvertLook,input,sure,Option_GetInvertLook for the item's port
+0x54870,Key_GetLookSpeed,input,sure,Option_GetLookSpeed for the item's port
+0x548B0,Key_GetCurrent,input,sure,"returns 0x244C1C, the slot the script pad commands read"
+0x548C0,Key_SetCurrent,input,sure,"0x244C1C = slot, set before each character's script runs"
+0x548D0,Key_ClearCurrent,input,sure,0x244C1C = -1
+0x548E0,Key_EndFrame,input,likely,clears the one-frame masks and axis locks
+0x54910,Key_CreatePool,input,sure,"creates pool 0x2A9BA8, named 'key_mgr', items of 0x1E3C bytes"
+0x54930,Key_DestroyPool,input,sure,frees pool 0x2A9BA8
+0x59050,CamAnim_SetIfNew,motion,likely,CamAnim_Set unless that camera animation already plays (script Camera_SetAnimIfNew)
+0x5BDA0,Look_BlendPosition,camera,likely,blends the eye position from the previous view
+0x5BE70,CamShake_Evaluate,camera,sure,values of one shake slot at its current time
+0x5C090,CamShake_Apply,camera,sure,adds the strongest value of the two slots to the eye matrix and FOV
+0x5C270,Look_ReadPeek,camera,likely,"raw right stick (Script_PadAxis1 / Axis0) moves the peek angles in cam_ctrl +0/+4, kept inside the peek limits"
+0x5C390,Look_BuildPeekMatrix,camera,sure,matrix from the two peek angles
+0x5C3C0,Look_StepAngle,camera,likely,"moves one look angle with speed, acceleration, friction and limit"
+0x5C440,Look_Init,camera,likely,defaults of the look controller (character status +0x3A0)
+0x5C610,Look_Update,camera,sure,"each frame: pitch and yaw from their rates, or toward the lock-on target; clamps to the limits"
+0x5C910,Look_BuildEyeMatrix,camera,sure,"each frame, from Char_Update: eye matrix (status +0x3D0) from head bone or camera animation by mode, FOV 65 degrees, view blend, then shakes"
+0x5D430,Look_SetBlendFrames,camera,likely,"blend length, only in modes 2, 3, 6 or right after a mode change"
+0x5D470,Look_CancelBlend,camera,likely,stops the running view blend
+0x5D480,Look_SetMode,camera,sure,"look controller +0xC = mode, starts a 10-frame blend; modes 3-8 reset the stick peek limits to +-10 degrees"
+0x5D500,Look_SetPitch,camera,sure,look controller +0x14
+0x5D520,Look_SetPitchB,camera,sure,look controller +0x18 (offset)
+0x5D530,Look_SetPitchC,camera,likely,look controller +0x1C (extra offset)
+0x5D540,Look_ResetPitch,camera,likely,clears the pitch values
+0x5D570,Look_SetYaw,camera,sure,look controller +0x24
+0x5D590,Look_SetYawB,camera,sure,look controller +0x28 (offset)
+0x5D5A0,Look_ResetYaw,camera,likely,clears the yaw values
+0x5D5D0,Look_ReturnYaw,camera,maybe,timed return of the yaw to centre
+0x5D610,Look_GetPitchExcess,camera,sure,"pitch outside -3..+8 degrees, else 0; used by 0x57CB0"
+0x5D660,Look_GetYawExcess,camera,likely,yaw outside the +-10 degree dead band
+0x5D790,Look_StopPitch,camera,sure,"pitch speed and acceleration = 0, friction = 0x7FFF (script Look_Cmd80 #80)"
+0x5D7D0,CamShake_StartRotation,camera,sure,"fills a free cam_ctrl slot: duration, sweeps, phases, left/right and up/down size from/to (script Look_SetParams)"
+0x5D850,CamShake_StopRotation,camera,sure,stops rotation shakes
+0x5D890,CamShake_StartPosition,camera,sure,fills a free cam_ctrl slot with a position shake
+0x5D910,CamShake_StopPosition,camera,sure,stops position shakes
+0x5D950,CamShake_StartZoom,camera,sure,"fills a free cam_ctrl slot with a zoom kick: duration, sweep, phase, FOV from/to"
+0x5D9B0,CamShake_StopZoom,camera,sure,stops zoom kicks
+0x5D9F0,CamShake_IsRotating,camera,sure,1 while the rotation shake of a slot runs (time < duration)
+0x5DA40,CamShake_IsZooming,camera,sure,1 while the zoom kick of a slot runs (time < duration)
+0x5DA90,CamShake_IsMoving,camera,sure,1 while the position shake of a slot runs (time < duration)
+0x5DAE0,Look_ResetAll,camera,likely,stops every shake and resets the look controller (script Look_Reset #652)
+0x5DBA0,Look_SetEyeOffset,camera,likely,"look controller +0xD0..+0xD8, added to the fixed eye offset (script command #964)"
+0x5DC00,Look_SetPeekLimits,camera,likely,cam_ctrl +8..+0x14 stick peek limits (script Look_SetLimits #931)
+0x5DC40,CamCtrl_CreatePool,camera,sure,"creates pool 0x2A9EE0, named 'cam_ctrl', 1 item of 0xE8 bytes"
+0x5DC60,CamCtrl_DestroyPool,camera,sure,frees pool 0x2A9EE0
+0x5DC70,Look_EasePitch,camera,likely,eases the pitch back to centre
+0x5DCD0,Look_EaseYaw,camera,likely,eases the yaw back to centre
+0x5DD30,Look_EaseBoth,camera,likely,Look_EasePitch and Look_EaseYaw
+0x61440,Key_MaskLayoutButtons,input,maybe,"hides buttons picked by button layout (table 0x244CA8, layouts over 4 count as 0); called from the hero's aim/hold code"
+0x641F0,VirtualPad_Get,input,sure,"current virtual pad: buttons, right X, right Y, left X, left Y"
+0x64200,VirtualPad_Set,input,sure,sets the current virtual pad (the brain's block at +0xE10)
+0x64210,VirtualPad_Clear,input,sure,clears the current virtual pad pointer
+0x64220,Camera_SetFromHero,camera,sure,"hero's body matrix (status +0x70) x eye matrix (+0x3D0), turned 180 degrees about Y, with FOV +0x450 -> View_Set"
+0x83930,Script_AIPadTake,script,sure,game command AI_PadTake (#668): Key_AITakePad / Key_AIReturnPad
+0x87A20,Stick_Tilt,input,sure,"length of two axes, each cut to 0 under 0.3, at most 1"
+0x87AA0,Stick_Angle,input,sure,"direction of two axes in degrees, each cut to 0 under 0.3; 0 when centred"
+0x87D80,Script_PadHeld,script,sure,game command Pad_Held (#5): Key_Held on the current slot
+0x87DA0,Script_PadPressed,script,sure,game command Pad_Pressed (#6): Key_Pressed on the current slot
+0x87DC0,Script_PadReleased,script,sure,game command Pad_Released (#7): Key_Released on the current slot
+0x889F0,Script_PadLookAxisY,script,sure,"game command Pad_TriggerL (#262): NOT a trigger; axis 1 = right stick up/down, -1..1 (Key_GetAxis); the hero script picks the up/down look speed from it"
+0x891A0,Script_PadMoveTilt,script,sure,game command Pad_StickTilt (#12): tilt of axes 0 and 3 (strafe and forward) with the lock-on swap
+0x891B0,Script_PadMoveAngle,script,sure,game command Pad_StickAngle (#13): direction of axes 0 and 3 (strafe and forward); the hero script feeds it to Move_SetDir
+0x891E0,Script_PadTurnAxis,script,sure,"game command Pad_StickAxis2 (#14): axis 2 = left stick left/right with the lock-on swap, -1..1; the hero script turns with it"
+0x89200,Key_TestFlick,input,sure,"shared body of the stick flick commands: limit -1..1 x 220, time 8..240; mode 0 lock-on swap, 1 layout swap, 2 raw; the sign picks up or down"
+0x89330,Script_PadFlickLeftX,script,sure,"game command #1506: stick flick test on axis 2 with the stick layout swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x89350,Script_PadFlickLeftY,script,sure,"game command #1507: stick flick test on axis 3 with the stick layout swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x89370,Script_PadFlickRightX,script,sure,"game command #1508: stick flick test on axis 0 with the stick layout swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x89390,Script_PadFlickRightY,script,sure,"game command #1509: stick flick test on axis 1 with the stick layout swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x893F0,Script_PadFlickRightXRaw,script,sure,"game command #1547: stick flick test on axis 0 raw (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x89410,Script_PadFlickRightYRaw,script,sure,"game command #1548: stick flick test on axis 1 raw (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x89490,Script_PadFlickRightYLockOn,script,sure,"game command #1501: stick flick test on axis 1 with the lock-on swap (limit -1..1, frames); Key_TestFlick 0x89200 reads the stick history"
+0x134FC0,TitleCamera_Update,camera,maybe,camera of the title/menu background; aspect 1.4286
+0x173150,ToolCamera_Update,camera,likely,"orbit: target +0x80, distance +0x8C, angles +0x90..+0x98"
+0x173220,ToolCamera_Destroy,camera,likely,end of the TK_CAMERA task
+0x173240,ToolCamera_Init,camera,likely,developer orbit camera task 'TK_CAMERA'
+0x191B90,Gfx_SetViewMatrix,render,likely,sets the view matrix from a camera matrix
+0x191E00,Gfx_SetProjection,render,sure,"(fov, aspect, near, far): width = 2 near tan(fov/2), height = width / aspect, so the FOV is left to right"
