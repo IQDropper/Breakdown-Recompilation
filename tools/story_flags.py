@@ -75,6 +75,24 @@ CH8_SCENES = {
     'save_cp08b_06': ('bhb_ai_s08a07_010_HE', [1401, 1406, 1408, 1412]),
 }
 
+# park / hill / silo (chapter 7) and the chapter 9 areas: like the lab, each scene's script is handed to Derrick by an
+# OBSERVE_AND event when he walks into a leareahit_trigger box. bhb_ai_s07_HE always hands bhb_ai_s07a02_HE, which only
+# park carries, so hill and silo must start on bhb_ai_s07_HE2 (what Derrick carries out of park and hill). bhb_ai_s09_HE
+# only sets the life group, so it is right wherever no scene has started yet. {checkpoint or area: script, '?' = guess}
+SCENE_SCRIPTS = {
+    'save_cp07a_05': 'bhb_ai_s07b02_HE', 'save_cp07a_06': 'bhb_ai_s07b02_HE', 'save_cp07a_07': 'bhb_ai_s07b02_HE?',
+    'save_cp07a_08': 'bhb_ai_s07b02_HE?', 'save_cp07a_09': 'bhb_ai_s07b02_060_HE?',
+    'save_cp07a_10': 'bhb_ai_s07b03_HE', 'save_cp07a_11': 'bhb_ai_s07b03_HE',
+    'hill': 'bhb_ai_s07_HE2', 'save_cp07b_02': 'bhb_ai_s07b04_HE', 'save_cp07b_03': 'bhb_ai_s07b05_020_HE',
+    'save_cp07b_04': 'bhb_ai_s07b05_020_HE?', 'save_cp07b_05': 'bhb_ai_s07b05_020_HE?',
+    'save_cp07b_06': 'bhb_ai_s07c01_000_HE?', 'save_cp07b_07': 'bhb_ai_s07c01_000_HE?',
+    'silo': 'bhb_ai_s07_HE2', 'save_cp07c_14': 'bhb_ai_s07d04_HE', 'save_cp07c_15': 'bhb_ai_s07d04_HE?',
+    'save_cp09b_02': 'bhb_ai_s09a03_HE', 'save_cp09c_07': 'bhb_ai_s09b03_HE', 'save_cp09c_08': 'bhb_ai_s09b03_HE?',
+    'save_cp09e_03': 'bhb_ai_s09d01_020_HE?',
+}
+SCENE_SCRIPTS.update({'save_cp07c_%02d' % n: 'bhb_ai_s07d01_HE' for n in range(2, 14)})
+SCENE_SCRIPTS['save_cp07c_16'] = 'bhb_ai_s07d01_HE'
+
 
 def game_files():
     if os.environ.get('BREAKDOWN_GAME_FILES'):
@@ -547,14 +565,46 @@ def checkpoint_progress():
             if script.endswith('?'):
                 e['guess'] = 'chapter 8 scene'
             e['flags'] = sorted(set(e['flags']) | set(pick))
+        if name in SCENE_SCRIPTS:
+            hero = SCENE_SCRIPTS[name].rstrip('?')
+            if SCENE_SCRIPTS[name].endswith('?'):
+                e['guess'] = 'scene'
         e.update(hero_ai=ids.get(hero, 0), hero_ai_name=hero)
         out[name] = e
     out = dict(sorted(out.items(), key=lambda kv: kv[1]['index']))
     return out
 
+# hand-offs the game itself makes on the way out of an area (the opening's last scene passes chapter 2's script on)
+AREA_EXIT_HANDOFFS = {('bhb_ai_s01a01_010_HE', 'bhb_ai_s02_HE')}
+
+
+def check_scripts(data=None):
+    """Checkpoints whose Derrick script would leave him out: the script is not in the area's pack, or it is not a
+    flag-driven picker (no Global_IsOn) and hands on a script the pack lacks (docs/formats/save_story.md 8)."""
+    by_id, ids, packs = load_scripts()
+    nm = {v: k for k, v in ids.items()}
+    bad = []
+    for name, e in (data or checkpoint_progress()).items():
+        pak, hero = 'area/%s/%s.pak' % (e['area'], e['area']), e['hero_ai_name']
+        if pak not in packs.get(hero, []):
+            bad.append((name, hero))
+            continue
+        sc = by_id[ids[hero]]
+        if not any(True for _ in sc.const_calls(770)):
+            bad += [(name, nm.get(a[0])) for a in sc.const_calls(678) if a and pak not in packs.get(nm.get(a[0]), [])
+                    and (hero, nm.get(a[0])) not in AREA_EXIT_HANDOFFS]
+    return bad
+
 
 def main():
     by_id, ids, packs = load_scripts()
+    if '--check' in sys.argv:
+        data = checkpoint_progress()
+        bad = check_scripts(data)
+        for name, script in bad:
+            print('%s: Derrick would get %s, which this area does not carry' % (name, script))
+        print('%d checkpoints checked, %d problems' % (len(data), len(bad)))
+        return 1 if bad else 0
     if '--json' in sys.argv:
         dst = sys.argv[sys.argv.index('--json') + 1]
         data = checkpoint_progress()
