@@ -93,6 +93,34 @@ SCENE_SCRIPTS = {
 SCENE_SCRIPTS.update({'save_cp07c_%02d' % n: 'bhb_ai_s07d01_HE' for n in range(2, 14)})
 SCENE_SCRIPTS['save_cp07c_16'] = 'bhb_ai_s07d01_HE'
 
+# hon_hon (chapter 3): bhb_ai_s03_HE stays Derrick's script and loads each scene pack when he walks into its
+# Pack_Load_* box, then switches that pack's flag on so it never loads again. So a save past a box must hold both the
+# pack and the flag. 431 CD, 451 E, 462 FG, 471 H c02, 491 H c03, 513 I d02, 522 I d03, 541 K; 452 gas mask, 453 / 454
+# sprinkler panel. {checkpoint: (scene pack, flags it adds to the checkpoint before, script or '', position box / point or '')}
+_CH3 = 'area/hon_hon/block_'
+CH3_SCENES = {
+    'save_cp03_02': (_CH3 + 'CD_s03b01_010_p', [431], '', ''),
+    'save_cp03_03': (_CH3 + 'CD_s03b01_010_p', [], '', ''),
+    'save_cp03_04': (_CH3 + 'CD_s03b01_010_p', [], '', ''),          # switched off in the level (MODE 4)
+    'save_cp03_05': (_CH3 + 'CD_s03b01_010_p', [], '?', ''),         # beside the gas mask: 452 may be on already
+    'save_cp03_06': (_CH3 + 'CD_s03b01_010_p', [452], '', ''),       # the panel switches this save off and 07 on
+    'save_cp03_07': (_CH3 + 'CD_s03b01_010_p', [453], '', ''),
+    'save_cp03_08': (_CH3 + 'E_s03b04_010_p', [451, 454], '', ''),
+    'save_cp03_09': (_CH3 + 'E_s03b04_010_p', [], '', ''),
+    'save_cp03_10': (_CH3 + 'FG_s03b05_010_p', [462], '', ''),
+    'save_cp03_11': (_CH3 + 'FG_s03b05_010_p', [], '', ''),
+    'save_cp03_12': (_CH3 + 'FG_s03b05_010_p', [], '', ''),          # Pack_Load_H010 is the next step
+    # Alex's scripts make these two; 488 / 514 tell them they were just resumed (each clears its own)
+    'save_cpai03_01': (_CH3 + 'H_s03c03_010', [470, 471, 479, 483, 484, 485, 487, 489, 491, 488], '?', 'hero01'),
+    'save_cpai03_02': (_CH3 + 'I_s03d02_010', [-488, 511, 512, 513, 514], 'bhb_ai_s03d03_020_HE?',
+                      (725.0, 600.0, -1850.0)),                  # where that script's own test start puts him
+    'save_cp03_13': (_CH3 + 'K_s03e01_010', [-514, 522, 534, 538, 541], '?', ''),       # switched off in the level
+    # the game has s03d03_040_HE here, which waits for the switchboard; our saves hold no object states, and
+    # s03_HE takes the roof door by itself
+    'save_cp03_14': (_CH3 + 'K_s03e01_010', [542], '', ''),
+    'save_cp03_15': (_CH3 + 'K_s03e01_010', [-542, 543], '', ''),
+}
+
 
 def game_files():
     if os.environ.get('BREAKDOWN_GAME_FILES'):
@@ -437,32 +465,45 @@ def area_flag_sets(by_id, ids, packs):
     return out
 
 
+_sections = {}
+
+
 def sections(area):
-    """{section name ('area/hon_under_B'): (minx, maxx, minz, maxz)} from every positioned event of each section."""
+    """{section name ('area/hon_under_B'): (minx, maxx, minz, maxz, miny, maxy)} from every positioned event of each
+    section."""
+    if area in _sections:
+        return _sections[area]
     folder = os.path.join(ROM, 'area', area)
     out = {}
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if not f.endswith('.evd') or f[:-4] == area or not re.match(re.escape(area) + r'_[A-Z]+\.evd$', f):
             continue
-        xs, zs = [], []
+        at = []
         for ev in evd_dump.read_evd(os.path.join(folder, f)):
             if evd_dump.get(ev, 'TYPE') not in ('EV_TYPE_CELL', 'EV_TYPE_PORTAL', 'EV_TYPE_OBJ'):
                 continue
-            x, z = evd_dump.get(ev, 'POSITION_X'), evd_dump.get(ev, 'POSITION_Z')
+            x, y, z = (evd_dump.get(ev, 'POSITION_' + c) for c in 'XYZ')
             if isinstance(x, float) and isinstance(z, float):
-                xs.append(x)
-                zs.append(z)
-        if xs:
-            out['area/' + f[:-4]] = (min(xs), max(xs), min(zs), max(zs))
+                at.append((x, z, y if isinstance(y, float) else 0.0))
+        if at:
+            out['area/' + f[:-4]] = tuple(fn(c) for c in zip(*at) for fn in (min, max))
+    _sections[area] = out
     return out
 
 
-def section_at(area, x, z):
+FLOOR_SLACK = 40.0         # lights and doors sit this far above / below the floor Derrick stands on
+FLOOR_WEIGHT = 3           # the wrong floor is worse than the wrong room (fits the scene packs' section letters best)
+
+
+def section_at(area, x, z, y=None):
+    """The section whose events' bounds are closest to a point, smallest first. Give y too: areas stack floors, and
+    from above alone hon_hon's roof (K) covers its 7F corridors."""
     best = None
-    for name, (x0, x1, z0, z1) in sections(area).items():
+    for name, (x0, x1, z0, z1, y0, y1) in sections(area).items():
         dx = max(x0 - x, 0, x - x1)
         dz = max(z0 - z, 0, z - z1)
-        key = (math.hypot(dx, dz), (x1 - x0) * (z1 - z0))
+        dy = max(y0 - y - FLOOR_SLACK, 0, y - y1 - FLOOR_SLACK) if y is not None else 0
+        key = (math.hypot(dx, dz, FLOOR_WEIGHT * dy), (x1 - x0) * (z1 - z0))
         if best is None or key < best[0]:
             best = (key, name)
     return best[1] if best else 'area/%s_A' % area
@@ -532,7 +573,7 @@ def checkpoint_progress():
         if box is not None:
             x, y, z, sx, sy, sz = box
             e['position'] = [round(x, 2), round(y - sy + 1.5, 2), round(z, 2)]
-            e['section'] = section_at(area, x, z)
+            e['section'] = section_at(area, x, z, e['position'][1])
             if pending is None and mine:
                 scored = sorted((math.hypot(bx[sc['trigger']][0] - x, bx[sc['trigger']][2] - z), k)
                                 for k, sc in enumerate(mine) if sc['trigger'] in bx and k >= lb)
@@ -565,6 +606,24 @@ def checkpoint_progress():
             if script.endswith('?'):
                 e['guess'] = 'chapter 8 scene'
             e['flags'] = sorted(set(e['flags']) | set(pick))
+        if name in CH3_SCENES:
+            e['block'], _adds, script, at = CH3_SCENES[name]
+            on = set()
+            for cp, row in CH3_SCENES.items():           # in story order: a minus switches a flag off again
+                on = (on | {f for f in row[1] if f > 0}) - {-f for f in row[1] if f < 0}
+                if cp == name:
+                    break
+            e['flags'] = sorted(set(e['flags']) | on)
+            if at:
+                if isinstance(at, str):
+                    x, y, z, _sx, sy, _sz = bx[at]
+                    at = (x, y - sy + 1.5, z)
+                e['position'] = [round(v, 2) for v in at]
+                e['section'] = 'area/hon_hon_' + e['block'][len(_CH3)]       # the scene's own section: H, I
+            if script.rstrip('?'):
+                hero = script.rstrip('?')
+            if script.endswith('?'):
+                e['guess'] = 'chapter 3 scene'
         if name in SCENE_SCRIPTS:
             hero = SCENE_SCRIPTS[name].rstrip('?')
             if SCENE_SCRIPTS[name].endswith('?'):

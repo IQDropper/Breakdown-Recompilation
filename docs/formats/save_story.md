@@ -119,7 +119,7 @@ prints it. Per checkpoint:
 | `flags` | **scene** method (chapters 2 and 6: hon_under, bettou, shaft, kyodo1, gesui, tunnel2): the flags on when the pending scene starts, from replaying `FlagCheck` (all trigger boxes reported as touched) and switching on every flag the finished scenes' scripts set with a constant 1 and never 0. **area** method (all other areas): every flag that earlier areas switch on (same rule), nothing of this area yet |
 | `scene`, `block` | the pending scene and its story pack (goes to 0xE0) |
 | `position` | the checkpoint's trigger box `areahit_cpXX`, Y moved down to the floor (box Y - box height + 1.5) |
-| `section` | the section (`area/<area>_X`) whose cells and portals are closest to the box (goes to 0xB8) |
+| `section` | the section (`area/<area>_X`) whose cells and portals are closest to the box in 3D, height counting 3x (goes to 0xB8) |
 
 The pending scene is the one whose trigger box is closest to the checkpoint's box; on a near tie (within 25%) the
 later trigger wins, and checkpoints of a later table chapter never get an earlier scene than the chapter before.
@@ -162,8 +162,12 @@ menu shows EMPTY. Copy the input slot's folder, replace `data.sav`, set the Name
 ## 6. Open
 
 - ~~Chapter 8 (future, future2) scene per checkpoint~~ (done, P4.7b part 1: section 8).
-- ~~Chapters 7 and 9 scene per checkpoint~~ (done, P4.7b part 2: end of section 8). Still open: s03 (hon_hon) needs a
-  real replay; s04 (plant) has no scene switch. Check the `?` guesses in `SCENE_SCRIPTS` in game.
+- ~~Chapters 7 and 9 scene per checkpoint~~ (done, P4.7b part 2: end of section 8). s03 (hon_hon) is
+  done too (part 3: end of section 8); s04 (plant) has no scene switch. Check the `?` guesses in `SCENE_SCRIPTS` and
+  `CH3_SCENES` in game.
+- Alex's AI script is not written. The two saves his scripts make in hon_hon (`save_cpai03_01` / `_02`) expect him on
+  `bhb_ai_s03c03_010_grn_NV` (198) / `bhb_ai_s03d02_010_rng_NV` (199).
+- The other in-scene saves (`save_cpai04_01`, `05b_01`, `08a_01`, `09*`) still have no position.
 - ~~labo1 / labo2 have no chapter script: find what drives their story~~ (done, P4.7c: section 7).
 - ~~Give lab checkpoints the scene script and number 56 of their own scene~~ (done, P4.7e: end of section 7).
   Check `save_cp05b_09`, `_10` and `_14` in game: their scenes are guesses.
@@ -251,7 +255,7 @@ Only s02 and s06 have the `FlagCheck` state that `story_flags.py` replays. The o
 
 | Script | Areas | How it picks the scene |
 | --- | --- | --- |
-| s03 | bettou, hon_hon | `Loop` polls object and event states every frame (the gas mask, control panel, switchboard, trigger boxes LE_0_010 / 042 / 068 / 092, event `s03_kemumot`) and flags 431-541; `EV_Pack_check` picks a scene pack from its own local numbers 4-9. Eight hon_hon events hand Derrick back to s03 when he walks into their boxes. Needs a real replay of those object states: not done. |
+| s03 | bettou, hon_hon | `Loop` polls object and event states every frame (the gas mask, control panel, switchboard, trigger boxes LE_0_010 / 042 / 068 / 092, event `s03_kemumot`) and flags 431-541; `EV_Pack_check` picks a scene pack from its own local numbers 4-9. Eight hon_hon events hand Derrick back to s03 when he walks into their boxes. See "Chapter 3" below. |
 | s04 | plant | No scene switch at all: `Normal` waits on object `ds_bg4010`, event `areahit_herinige` and flag 603, then hands over by script. The area has no hand-off events. |
 | s07 | park, hill, silo, tunnel2 | Loads `block_AB_s07a02_010_p`, gives Alex his script and then Derrick script 2518; after that the level's events hand Derrick each scene (park 5, hill 3, silo 4 events). Same pattern as the lab. |
 | s08 | future, future2 | Flags, see below. |
@@ -302,3 +306,32 @@ area's save boxes (`SCENE_SCRIPTS` in `tools/story_flags.py`):
 missing from that area's pack (flag-driven pickers such as s02/s06/s08 are skipped; the opening's own hand-off
 to chapter 2 is allowed). It finds the 23 old hill/silo problems in the previous data and none now.
 
+### Chapter 3 (P4.7b part 3)
+
+`bhb_ai_s03_HE` stays Derrick's script for most of hon_hon. Its `EVENT_PACK_LOAD` loads each scene pack when he enters
+that pack's box, then switches the pack's flag on so it never loads again. A save past a box therefore needs both the
+pack and the flag (`CH3_SCENES` in `tools/story_flags.py`); before this, hon_hon saves had neither.
+
+| Box | Pack | Flag | First save after it |
+|---|---|---|---|
+| `Pack_Load_b01` (lift, basement) | `block_CD_s03b01_010_p` | 431 | cp03_02 |
+| gas mask (855, 560, -1752) | - | 452 | cp03_06 (05 is beside it: guess) |
+| sprinkler panel (809, 564, -1452) | - | 453, then 454 on the way out | 07 (453), 08 (454) |
+| `Pack_Load_b05` | `block_E_s03b04_010_p` | 451 | 08 |
+| `Pack_Load_FG` | `block_FG_s03b05_010_p` | 462 | 10 |
+| `Pack_Load_H010` (one step past 12) | `block_H_s03c02_010` | 471 | cpai03_01 |
+| end of the office scene | `block_H_s03c03_010` | 489, 491 | cpai03_01 |
+| `areahit_hon_hon_powerup` | `block_I_s03d02_010` | 513 | cpai03_02 |
+| after the switchboard | `block_K_s03e01_010` | 534, 541 | 13, 14, 15 |
+
+- The panel's events switch save 06 off and save 07 on, which fixes their order. 04 and 13 are switched off in the level.
+- 488 and 514 mean "just resumed from cpai03_01 / _02": Alex's scripts set them as they save, and clear them on load.
+- 542 / 543 are set by `bhb_ai_s03d03_040_HE` as Derrick touches saves 14 / 15. The game has him on that script there,
+  but it waits for the switchboard's object state, which our saves do not hold. `s03_HE` takes the roof door by itself,
+  so 14 and 15 use that.
+
+**Sections are now picked in 3D.** From above, hon_hon's roof (K) covers the 7F corridor, so cp03_09 would have loaded
+the roof and dropped Derrick through the floor. Scored against the section letters in the scene packs' names (81
+checkpoints), mismatches went from 23 to 15 with none added. 16 checkpoints moved to another section: bettou, cp02b_08,
+_12, cp03_09, cp04_02, cp05a_11 to _13, cp05b_05, cp06c_03, _05, _06, cp08a_07, _08, cp08b_03, _04. Some of the other 15 may be
+right as they are: a pack can also be named for the section ahead.
