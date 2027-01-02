@@ -526,6 +526,37 @@ def boxes(area):
     return out
 
 
+# Derrick's powers are one number, his power level (0..8, +0xE4 of his block). Scripts raise it (save_story.md 9):
+# 1 s02d02_010_pow1, 2 s02d03_010_3tbt, 3 s03_HE Pow_Up, 4 / 5 s05c07_020 / _030, 6 s06a03_020_pow4, 8 s08a08_030;
+# the axis rooms take it away (s09c04_020_room0) and give 8 back (the injection in room 3).
+# What he has on entering each area:
+AREA_LEVEL = {'opening': 0, 'hon_under': 0, 'bettou': 0, 'hon_hon': 2, 'plant': 3, 'labo1': 3, 'labo2': 3, 'shaft': 5,
+              'kyodo1': 5, 'gesui': 6, 'tunnel2': 6, 'park': 6, 'hill': 6, 'silo': 6, 'future': 6, 'future2': 6,
+              'park2': 8, 'hill2': 8, 'silo2': 8, 'axis': 8, 'park3': 8, 'ending': 8}
+# Checkpoints after a step inside their area. '?' = the checkpoint's place in the story is a guess. None = the data
+# does not say, so the input save's level stays.
+CP_LEVEL = {'save_cp02b_%02d' % n: '1?' for n in (4, 5, 6, 8, 10, 11, 12)}       # flag 379 on, 389 off
+CP_LEVEL.update({'save_cp03_%02d' % n: '3' for n in (13, 14, 15)})
+CP_LEVEL.update({'save_cp05b_09': '3?', 'save_cp05b_10': '3?'})                  # before / in scene c07
+CP_LEVEL.update({'save_cp05b_%02d' % n: '5' for n in (11, 12, 13, 14)})
+CP_LEVEL.update({'save_cp06b_%02d' % n: '6' for n in (4, 5, 6)})                 # flags 1031 / 1034 on
+CP_LEVEL.update({'save_cp09d_09': '0?',                                          # between axis rooms 2 and 3
+                 'save_cpai09d_02': None})                                       # no script makes this save
+# No script ever hands Derrick a gun: he picks them up or takes them from enemies, so what he holds is the player's
+# choice and the input save's guns stay. Only where he cannot have any is it certain: up to the end of the tutorial
+# (s02a02_100_tut3 empties his hands), and on entering the area after a script that strips him (s07d05_010 at the end
+# of silo, s09c04_030 at the end of axis).
+NO_WEAPONS = {'opening', 'hon_under', 'save_cp02a_02', 'save_cp02a_03', 'save_cp02a_04', 'save_cp02a_05', 'future',
+              'park3'}
+# The two saves Alex's own scripts make: {checkpoint: (her script, where its LoadFlgCheck puts her)}
+ALEX_SCRIPTS = {
+    'save_cpai03_01': ('bhb_ai_s03c03_010_grn_NV', (986.74, 560.58, -1486.26)),
+    'save_cpai03_02': ('bhb_ai_s03d02_010_rng_NV', (708.86, 596.0, -1793.83)),
+}
+# In-scene saves where the saving script puts Derrick on a fixed spot just before it saves
+CPAI_SPOTS = {'save_cpai09a_01': (2183.76, -1465.14, 784.52)}      # bhb_ai_s09a01_020_HE, NORMAL
+
+
 def hero_script(area, ids, packs):
     """The AI script Derrick should run in an area: its chapter control script bhb_ai_sNN_HE (the lowest chapter
     in the area's own pack), else the area's earliest scene script ending in _HE (labo1, labo2, opening, ending).
@@ -629,6 +660,19 @@ def checkpoint_progress():
             if SCENE_SCRIPTS[name].endswith('?'):
                 e['guess'] = 'scene'
         e.update(hero_ai=ids.get(hero, 0), hero_ai_name=hero)
+        if name in CPAI_SPOTS:
+            x, y, z = CPAI_SPOTS[name]
+            e.update(position=[x, y, z], section=section_at(area, x, z, y))
+        level = CP_LEVEL.get(name, str(AREA_LEVEL[area]))
+        if level is not None:
+            e['level'] = int(level.rstrip('?'))
+            if level.endswith('?'):
+                e['level_guess'] = True
+        if name in NO_WEAPONS:
+            e['weapons'] = 'none'
+        if name in ALEX_SCRIPTS:
+            script, at = ALEX_SCRIPTS[name]
+            e.update(alex_ai=ids[script], alex_ai_name=script, alex_position=list(at))
         out[name] = e
     out = dict(sorted(out.items(), key=lambda kv: kv[1]['index']))
     return out
@@ -645,6 +689,8 @@ def check_scripts(data=None):
     bad = []
     for name, e in (data or checkpoint_progress()).items():
         pak, hero = 'area/%s/%s.pak' % (e['area'], e['area']), e['hero_ai_name']
+        if 'alex_ai' in e and pak not in packs.get(e['alex_ai_name'], []):
+            bad.append((name, e['alex_ai_name'] + ' (Alex)'))
         if pak not in packs.get(hero, []):
             bad.append((name, hero))
             continue
@@ -661,7 +707,7 @@ def main():
         data = checkpoint_progress()
         bad = check_scripts(data)
         for name, script in bad:
-            print('%s: Derrick would get %s, which this area does not carry' % (name, script))
+            print('%s: would get %s, which this area does not carry' % (name, script))
         print('%d checkpoints checked, %d problems' % (len(data), len(bad)))
         return 1 if bad else 0
     if '--json' in sys.argv:
